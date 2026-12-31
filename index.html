@@ -445,12 +445,36 @@ main .cell.on,main .mini i:not(.empty){background:var(--active-block-gradient,li
 .level-nav .btn{font-size:9px;padding:5px 8px;min-height:26px}
 @media(max-width:1100px){.level-nav{justify-content:center;gap:3px;margin-top:3px}.level-nav .btn{font-size:7px;padding:3px 5px;min-height:22px}}
 main{margin-inline:auto!important;left:auto!important;right:auto!important}
+
+/* Victory celebrations — gameplay only; approved cover markup is untouched. */
+#winCelebration{position:fixed;inset:0;z-index:60;display:none;place-items:center;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 50% 48%,#17264bd9,#050817a8 72%);backdrop-filter:blur(3px)}
+#winCelebration.active{display:grid;animation:winFade .35s ease both}
+.win-core{position:relative;text-align:center;padding:25px 28px;border:1px solid #ffe6a0aa;border-radius:26px;background:linear-gradient(145deg,#29345ceF,#101a35f2);box-shadow:0 0 35px #ffd65b55,0 24px 70px #000b;animation:winPop .65s cubic-bezier(.16,1.3,.35,1) both;max-width:min(90vw,390px)}
+.win-trophy{font-size:clamp(54px,14vw,82px);line-height:1;filter:drop-shadow(0 8px 12px #ffc34c88);animation:trophyBounce .9s ease-in-out infinite alternate}
+.win-title{margin:12px 0 5px;font-size:clamp(25px,7vw,38px);font-weight:1000;letter-spacing:2px;color:#ffe58a;text-shadow:0 3px 0 #9c542b,0 0 22px #ffc45b88}
+.win-sub{font-size:12px;font-weight:900;letter-spacing:2px;color:#c9eaff}
+.win-milestone{margin-top:12px;padding:8px 12px;border:1px solid #ffdc72;border-radius:999px;color:#fff0a6;background:#ffb52c22;font-size:11px;font-weight:1000;letter-spacing:1.5px}
+.win-particle{position:absolute;left:var(--x);top:var(--y);font-size:var(--size);opacity:0;animation:winConfetti var(--dur) ease-out var(--delay) both;filter:drop-shadow(0 0 5px #fff8)}
+#winCelebration.milestone-1 .win-core{animation:winPop .65s cubic-bezier(.16,1.3,.35,1) both,milestonePulse 1.2s ease-in-out infinite alternate}
+#winCelebration.milestone-2{background:radial-gradient(circle,#31205edb,#050817b8 72%)}
+#winCelebration.milestone-2 .win-core{border-color:#9df6ff;box-shadow:0 0 45px #4de4f488,0 24px 70px #000b}
+#winCelebration.milestone-2 .win-title{color:#9df6ff;text-shadow:0 3px 0 #245aa0,0 0 22px #4de4f4}
+#winCelebration.milestone-3{background:radial-gradient(circle,#4b1d45e8,#050817bd 72%)}
+#winCelebration.milestone-3 .win-core{border-color:#ff9bd8;box-shadow:0 0 50px #ff5eb688,0 24px 70px #000b}
+#winCelebration.milestone-3 .win-title{color:#ffb0dc;text-shadow:0 3px 0 #912c70,0 0 22px #ff5eb6}
+@keyframes winFade{from{opacity:0}to{opacity:1}}
+@keyframes winPop{0%{transform:translateY(35px) scale(.55);opacity:0}75%{transform:translateY(-5px) scale(1.05)}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes trophyBounce{from{transform:translateY(0) rotate(-8deg) scale(.96)}to{transform:translateY(-10px) rotate(8deg) scale(1.08)}}
+@keyframes winConfetti{0%{transform:translate3d(0,0,0) rotate(0) scale(.2);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--rot)) scale(1);opacity:0}}
+@keyframes milestonePulse{from{filter:brightness(1)}to{filter:brightness(1.35) saturate(1.25)}}
+@media(prefers-reduced-motion:reduce){#winCelebration.active,.win-core,.win-trophy,.win-particle{animation:none!important}}
+
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
 <div class="stats"><div class="stat"><small>YOUR SCORE</small><strong id="score">0</strong></div><div class="stat"><small>LEVEL TARGET</small><strong id="target">100</strong></div><div class="stat"><small>BEST SCORE</small><strong id="best">0</strong></div></div><div class="progress"><i id="progress"></i></div>
 <div class="layout"><section class="panel"><h3>▦ BATTLE BOARD <span id="boardShape">CLASSIC ARENA</span></h3><div class="board" id="board"></div><div id="suggestion">একটি 3D ব্লক ধরে বোর্ডে টানুন</div><div class="actions"><button class="btn" id="restart">↻ RESTART</button><button class="btn" id="sound">♫ SOUND ON</button><button class="btn" id="vibe">〰 VIBE ON</button></div></section><aside class="side"><section class="panel"><h3>✦ YOUR BLOCKS <span class="muted" style="float:right">DRAG OR TAP</span></h3><div class="pieces" id="pieces"></div><p class="hint">Drag a block onto the board. It snaps to the nearest valid space. Complete a full row or column to clear it!</p></section><section class="panel"><h3>LEVEL PROGRESS</h3><div style="display:flex;justify-content:space-between;align-items:center"><div><span class="muted">POINTS TO WIN</span><div style="font-size:23px;font-weight:900" id="remaining">100</div></div><span class="muted">Reach target<br>before time runs out</span></div></section></aside></div></main>
-<div class="modal" id="modal"><div class="modalbox"><div class="eyebrow" id="status">LEVEL COMPLETE</div><h2 id="modalTitle">Brilliant!</h2><p id="modalText"></p><button class="btn primary" id="modalBtn">NEXT LEVEL →</button></div></div><div class="toast" id="toast"></div>
+<div id="winCelebration" aria-live="polite"></div><div class="modal" id="modal"><div class="modalbox"><div class="eyebrow" id="status">LEVEL COMPLETE</div><h2 id="modalTitle">Brilliant!</h2><p id="modalText"></p><button class="btn primary" id="modalBtn">NEXT LEVEL →</button></div></div><div class="toast" id="toast"></div>
 <script>
 (()=> {
 const $=id=>document.getElementById(id);
@@ -517,7 +541,28 @@ function place(i,y,x){let s=pieces[i];if(!s||ended)return;let c=near(s,y,x);if(!
 function hasMove(){return pieces.some(s=>s&&Array.from({length:64},(_,i)=>i).some(i=>valid(s,i/8|0,i%8)))}
 function stats(){let p=Math.min(100,score/target()*100);$('score').textContent=score;$('target').textContent=target();$('best').textContent=best;$('level').textContent=String(level).padStart(2,'0');$('progress').style.width=p+'%';$('remaining').textContent=Math.max(0,target()-score);$('levelTime').textContent='+'+(levelTime()-180)+'s';$('timeBonus').textContent=levelTime()+'s';}
 function say(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
-function finish(win){ended=true;clearInterval(clock);if(win){localStorage.setItem('ulpUnlockedLevel',String(Math.max(level+1,+(localStorage.ulpUnlockedLevel||1))))}else saveGame();if(score>best){best=score;localStorage.ulpBest=best}stats();$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
+
+function celebrateWin(wonLevel){
+ const overlay=$('winCelebration');if(!overlay)return;
+ overlay.className='active';overlay.innerHTML='';
+ const milestone=wonLevel%10===0, decade=((Math.floor(wonLevel/10)-1)%3)+1;
+ if(milestone)overlay.classList.add('milestone-'+decade);
+ const core=document.createElement('div');core.className='win-core';
+ core.innerHTML='<div class="win-trophy">🏆</div><div class="win-title">CONGRATULATIONS!</div><div class="win-sub">LEVEL '+String(wonLevel).padStart(2,'0')+' COMPLETED</div>'+(milestone?'<div class="win-milestone">✦ '+wonLevel+' LEVEL MILESTONE ✦</div>':'');
+ overlay.append(core);
+ const symbols=milestone?['✨','🌟','🎊','💎','⭐','🏆']:['✦','✨','🎉','⭐','◆'];
+ for(let i=0;i<(milestone?64:38);i++){
+  const p=document.createElement('span');p.className='win-particle';p.textContent=symbols[i%symbols.length];
+  p.style.setProperty('--x',(Math.random()*100)+'%');p.style.setProperty('--y',(Math.random()*100)+'%');
+  p.style.setProperty('--dx',((Math.random()-.5)*220)+'px');p.style.setProperty('--dy',(-60-Math.random()*360)+'px');
+  p.style.setProperty('--rot',(Math.random()*900-450)+'deg');p.style.setProperty('--size',(10+Math.random()*20)+'px');
+  p.style.setProperty('--delay',(Math.random()*.55)+'s');p.style.setProperty('--dur',(1.4+Math.random()*1.5)+'s');overlay.append(p);
+ }
+ clearTimeout(window.ulpWinTimer);window.ulpWinTimer=setTimeout(()=>{overlay.className='';overlay.innerHTML=''},milestone?3900:2800);
+ tone(milestone?1040:820);if(milestone&&vibe&&navigator.vibrate)navigator.vibrate([45,35,70,35,110]);
+}
+
+function finish(win){ended=true;clearInterval(clock);if(win){localStorage.setItem('ulpUnlockedLevel',String(Math.max(level+1,+(localStorage.ulpUnlockedLevel||1))))}else saveGame();if(score>best){best=score;localStorage.ulpBest=best}stats();if(win)celebrateWin(level);$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
 
 function applyLevelTheme(){
  const hue=((level-1)*137.50776405+18)%360, h2=(hue+42)%360, h3=(hue+190)%360;
