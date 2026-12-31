@@ -1,0 +1,23 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const SUPABASE_URL='https://nhyagpduwujohhizvczf.supabase.co';
+const SUPABASE_KEY='sb_publishable_i3s--GDKPkMJaR6OgYwbtA_CeKF94Su';
+const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
+let authError=null;
+async function ensureAuth(){
+ const {data:{session},error}=await sb.auth.getSession();
+ if(error){authError=error.message;return null}
+ if(session)return session.user;
+ const {data,error:signError}=await sb.auth.signInAnonymously();
+ if(signError){authError=signError.message;return null}
+ return data.user;
+}
+const userPromise=ensureAuth();
+function fail(error){return {data:null,error:error?.message||String(error||'Cloud service unavailable')}}
+window.ulpCloud={
+ async ready(){const user=await userPromise;return user?{user}:{error:authError||'Guest sign-in is unavailable. Enable Anonymous Sign-ins in Supabase Auth.'}},
+ async saveProfile(name,avatar){const user=await userPromise;if(!user)return fail(authError||'Guest sign-in is disabled');const {data,error}=await sb.rpc('save_player_profile',{p_display_name:name,p_avatar_emoji:avatar});return error?fail(error):{data,error:null}},
+ async globalLeaderboard(){const user=await userPromise;if(!user)return fail(authError||'Guest sign-in is disabled');const {data,error}=await sb.rpc('get_global_leaderboard',{p_limit:25});return error?fail(error):{data:data||[],error:null}},
+ async tournaments(){const user=await userPromise;if(!user)return fail(authError||'Guest sign-in is disabled');const {data,error}=await sb.from('tournaments').select('id,title,starts_at,ends_at,status,reward_coins,max_players').order('starts_at',{ascending:true}).limit(8);return error?fail(error):{data:data||[],error:null}},
+ async joinTournament(id){const user=await userPromise;if(!user)return fail(authError||'Guest sign-in is disabled');const {data,error}=await sb.rpc('join_tournament',{p_tournament_id:id});return error?fail(error):{data,error:null}},
+ async tournamentLeaderboard(id){const user=await userPromise;if(!user)return fail(authError||'Guest sign-in is disabled');const {data,error}=await sb.rpc('get_tournament_leaderboard',{p_tournament_id:id,p_limit:25});return error?fail(error):{data:data||[],error:null}}
+};
