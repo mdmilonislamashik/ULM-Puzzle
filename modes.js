@@ -10,7 +10,7 @@ const missions=[
  {id:'lines',title:'LINE BREAKER',desc:'Clear 4 lines today',goal:4},
  {id:'score',title:'SCORE HUNTER',desc:'Score 150 points in one round',goal:150}
 ];
-function mission(){if(data.missionDay!==today()){data.missionDay=today();data.missionIndex=Math.floor(Date.now()/86400000)%missions.length;data.missionProgress=0;data.missionClaimed=false;save()}return missions[data.missionIndex||0]}
+function mission(){if(data.missionDay!==today()){data.missionDay=today();data.missionIndex=Math.floor(Date.parse(today()+'T00:00:00Z')/86400000)%missions.length;data.missionProgress=0;data.missionClaimed=false;save()}return missions[data.missionIndex||0]}
 function panel(){return $('featureContent')}
 function coinBalance(){try{const n=Number(window.ulpFeatureData?.coins);if(Number.isFinite(n))return n;const p=JSON.parse(localStorage.getItem('ulpFeaturePackV1')||'{}');return Number.isFinite(Number(p.coins))?Number(p.coins):100}catch{return 100}}
 function note(t){const el=$('toast');if(el){el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1900)}}
