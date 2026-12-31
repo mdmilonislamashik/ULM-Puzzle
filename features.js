@@ -35,7 +35,7 @@ const badges=[
  {id:'level_50',icon:'🌟',name:'LEGEND',desc:'Complete level 50',reward:250}
 ];
 function unlock(id){if(data.achievements.includes(id))return;const b=badges.find(x=>x.id===id);if(!b)return;data.achievements.push(id);data.coins+=b.reward;save();toast('🏆 '+b.name+' · +'+b.reward+' COINS')}
-function checkBadges(){if(data.stats.wins>=1)unlock('first_win');if(data.stats.totalLines>=25)unlock('line_25');if(data.stats.maxCombo>=5)unlock('combo_5');if(data.stats.bestScore>=500)unlock('score_500');if(data.stats.dailyClaims>=7)unlock('daily_7');if(data.stats.highestLevel>=10)unlock('level_10');if(data.stats.highestLevel>=50)unlock('level_50')}
+function checkBadges(){if(data.stats.wins>=1)unlock('first_win');if(data.stats.totalLines>=25)unlock('line_25');if(data.stats.maxCombo>=5)unlock('combo_5');if(data.stats.bestScore>=500)unlock('score_500');if(data.stats.dailyClaims>=7)unlock('daily_7')}
 function progressDaily(detail){const c=challenge(),d=daily();if(c.id==='score')d.progress=Math.max(d.progress,Number(detail.score)||0);if(c.id==='lines')d.progress+=Number(detail.lines)||0;if(c.id==='moves')d.progress+=1;d.progress=Math.min(c.target,d.progress);save()}
 function rewardCoins(n,reason){if(n<=0)return;data.coins+=n;save();toast(reason+' · +'+n+' COINS')}
 function open(tab='profile'){$('featureHub').classList.add('show');$('featureHub').setAttribute('aria-hidden','false');render(tab)}
