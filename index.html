@@ -418,6 +418,25 @@ main{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;
   .piece{height:64px!important;min-height:64px!important}
 }
 
+
+/* Infinite per-level visual themes. Scoped to gameplay only; approved cover stays unchanged. */
+main{--theme-h:190;--theme-s:82%;--theme-l:58%}
+main .eyebrow,main .level span,main #boardShape{color:hsl(var(--theme-h) var(--theme-s) 72%)!important}
+main .head,main .panel,main .stat,main .timer,main .piece{
+  border-color:hsl(var(--theme-h) 58% 58% / .32)!important;
+  background:linear-gradient(145deg,hsl(var(--theme-h) 48% 19% / .97),hsl(calc(var(--theme-h) + 24) 48% 10% / .98))!important
+}
+main .board{border-color:hsl(var(--theme-h) 68% 65% / .55)!important;background:linear-gradient(145deg,hsl(var(--theme-h) 45% 9%),hsl(calc(var(--theme-h) + 22) 50% 15%))!important}
+main .cell:not(.on):not(.ghost):not(.blocked){background:linear-gradient(145deg,hsl(var(--theme-h) 38% 23%),hsl(calc(var(--theme-h) + 18) 42% 15%))!important;border-color:hsl(var(--theme-h) 48% 45% / .48)!important}
+main .cell.on,main .mini i:not(.empty){
+ background:linear-gradient(145deg,hsl(calc(var(--theme-h) + 34) 100% 88%),hsl(var(--theme-h) 95% 58%) 48%,hsl(calc(var(--theme-h) - 25) 76% 38%))!important;
+ border-color:hsl(calc(var(--theme-h) + 35) 100% 90%)!important;
+ box-shadow:inset 3px 3px 5px #fff9,inset -4px -5px 7px hsl(calc(var(--theme-h) - 25) 90% 20%),0 4px 0 hsl(calc(var(--theme-h) - 22) 65% 27%),0 6px 9px #0008!important
+}
+main .cell.ghost{background:linear-gradient(145deg,#fff,hsl(var(--theme-h) 100% 75%),hsl(calc(var(--theme-h) + 35) 90% 60%))!important}
+main .btn.primary,main .progress i{background:linear-gradient(100deg,hsl(var(--theme-h) 95% 65%),hsl(calc(var(--theme-h) + 55) 90% 68%))!important}
+main .piece.selected{border-color:hsl(var(--theme-h) 100% 78%)!important;box-shadow:0 0 0 2px hsl(var(--theme-h) 95% 65% / .3),0 0 18px hsl(var(--theme-h) 95% 60% / .2)!important}
+
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
@@ -483,7 +502,15 @@ function hasMove(){return pieces.some(s=>s&&Array.from({length:64},(_,i)=>i).som
 function stats(){let p=Math.min(100,score/target()*100);$('score').textContent=score;$('target').textContent=target();$('best').textContent=best;$('level').textContent=String(level).padStart(2,'0');$('progress').style.width=p+'%';$('remaining').textContent=Math.max(0,target()-score);$('levelTime').textContent='+'+(levelTime()-180)+'s';$('timeBonus').textContent=levelTime()+'s';}
 function say(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
 function finish(win){ended=true;clearInterval(clock);if(score>best){best=score;localStorage.ulpBest=best}stats();$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
-function start(){ended=false;score=0;time=levelTime();selected=-1;moveCount=0;boardInit();pieces=[rand(),rand(),rand()];renderPieces();render();stats();tick();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();if(time<=0)finish(false)},1000);$('suggestion').textContent='একটি 3D ব্লক ধরে বোর্ডে টানুন'}
+
+function applyLevelTheme(){
+  // Golden-angle hue progression: every level receives a fresh color family without a fixed palette limit.
+  const hue=((level-1)*137.50776405+18)%360;
+  $('main')?.style.setProperty('--theme-h',hue.toFixed(2));
+  $('main')?.style.setProperty('--theme-s',(76+(level%4)*5)+'%');
+  $('main')?.style.setProperty('--theme-l',(54+(level%3)*3)+'%');
+}
+function start(){applyLevelTheme();ended=false;score=0;time=levelTime();selected=-1;moveCount=0;boardInit();pieces=[rand(),rand(),rand()];renderPieces();render();stats();tick();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();if(time<=0)finish(false)},1000);$('suggestion').textContent='একটি 3D ব্লক ধরে বোর্ডে টানুন'}
 function tick(){$('time').textContent=String(time/60|0).padStart(2,'0')+':'+String(time%60).padStart(2,'0');$('time').style.color=time<=30?'#ff737f':'#fff'}
 $('play').onclick=()=>{$('cover').style.display='none';start()};
 $('multiplayer').onclick=()=>{location.href='/multiplayer.html'};
