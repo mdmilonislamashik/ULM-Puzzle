@@ -1,4 +1,4 @@
-name: Build ULM Puzzle APK v10
+name: Build ULM Puzzle APK v10.1 (Safe Area Fix)
 
 on:
   push:
