@@ -3,14 +3,14 @@
 const KEY='ulpFeaturePackV1';
 const defaults={profile:{name:'Player',avatar:'🧩'},coins:100,unlockedThemes:['aurora'],theme:'aurora',achievements:[],stats:{wins:0,totalMoves:0,totalLines:0,bestScore:0,highestLevel:1,maxCombo:0,dailyClaims:0},daily:{}};
 let data;
-try{data={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};data.profile={...defaults.profile,...(data.profile||{})};data.stats={...defaults.stats,...(data.stats||{})};data.unlockedThemes=data.unlockedThemes||['aurora'];data.achievements=data.achievements||[];data.daily=data.daily||{}}catch{data=structuredClone(defaults)}
+try{data={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};data.profile={...defaults.profile,...(data.profile||{})};data.stats={...defaults.stats,...(data.stats||{})};data.unlockedThemes=data.unlockedThemes||['aurora'];data.achievements=data.achievements||[];data.daily=data.daily||{}}catch{data=JSON.parse(JSON.stringify(defaults))}
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const el=$('toast');if(el){el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1800)}};
 const dayKey=()=>new Date().toISOString().slice(0,10);
 const challenges=[
- {id:'score',title:'SCORE HUNTER',desc:'এক লেভেলে ২৫০ পয়েন্ট অর্জন করুন',target:250,unit:'POINTS'},
+ {id:'score',title:'SCORE HUNTER',desc:'এক লেভেলে ১০০ পয়েন্ট অর্জন করুন',target:100,unit:'POINTS'},
  {id:'lines',title:'LINE MASTER',desc:'আজ মোট ৬টি Row বা Column পরিষ্কার করুন',target:6,unit:'LINES'},
  {id:'moves',title:'BLOCK BUILDER',desc:'আজ ২০টি ব্লক বসান',target:20,unit:'MOVES'}
 ];
@@ -85,6 +85,7 @@ $('featureContent')?.addEventListener('click',async e=>{
 });
 window.addEventListener('ulp:move',e=>{const d=e.detail||{};data.stats.totalMoves++;data.stats.totalLines+=d.lines||0;data.stats.bestScore=Math.max(data.stats.bestScore,d.score||0);data.stats.highestLevel=Math.max(data.stats.highestLevel,d.level||1);data.stats.maxCombo=Math.max(data.stats.maxCombo,d.combo||0);progressDaily(d);if(d.lines)rewardCoins((d.lines*2)+(d.combo>1?5:0),d.combo>1?'COMBO BONUS':'LINE BONUS');checkBadges();save();if($('featureHub')?.classList.contains('show')){const tab=document.querySelector('#featureTabs button.active')?.dataset.tab;if(tab==='profile'||tab==='daily'||tab==='trophies')render(tab)}});
 window.addEventListener('ulp:win',e=>{const d=e.detail||{};data.stats.wins++;data.stats.highestLevel=Math.max(data.stats.highestLevel,d.level||1);data.stats.bestScore=Math.max(data.stats.bestScore,d.score||0);rewardCoins(d.boss?70:20,d.boss?'BOSS CLEAR REWARD':'LEVEL CLEAR REWARD');if(d.boss)unlock('boss_win');if(d.level>=10)unlock('level_10');if(d.level>=50)unlock('level_50');checkBadges();save()});
+window.ulpThemeHue=themes.find(t=>t.id===data.theme)?.hue??190;window.ulpGame?.setTheme(window.ulpThemeHue);
 window.ulpFeatureData=data;
 window.ulpFeatureProfile=()=>({...data.profile});
 save();
