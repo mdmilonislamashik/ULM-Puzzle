@@ -20,6 +20,8 @@ const URL='https://nhyagpduwujohhizvczf.supabase.co';
 const KEY='sb_publishable_i3s--GDKPkMJaR6OgYwbtA_CeKF94Su';
 const sb=createClient(URL,KEY,{realtime:{params:{eventsPerSecond:5}}});
 const $=id=>document.getElementById(id);
+let localProfile={name:'',avatar:'🧩'};try{localProfile={...localProfile,...JSON.parse(localStorage.getItem('ulpFeaturePackV1')||'{}').profile}}catch{}
+if(localProfile.name)$('nickname').value=localProfile.name;
 const shapes=[
 [[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[1,0]],[[0,0],[0,1],[1,0],[1,1]],
 [[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2],[0,3]],[[0,0],[1,0],[2,0],[3,0]],
@@ -52,8 +54,8 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function startClock(){if(clockTimer)clearInterval(clockTimer);clockTimer=setInterval(async()=>{let left=Math.max(0,Math.ceil((endsAt-Date.now())/1000));let t=String(left/60|0).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$('clock').textContent=t;$('gametime').textContent=t;if(left===0){clearInterval(clockTimer);const {error}=await sb.rpc('finish_match',{p_match_id:matchId});if(error&& !error.message.includes('completed'))$('hint').textContent=error.message;await refreshRoom()}},250)}
 async function showResult(winnerId){show('result');finished=true;locked=true;if(poll)clearInterval(poll);if(clockTimer)clearInterval(clockTimer);await refreshFinalScores();let w=scores.find(p=>p.id===winnerId);$('winner').textContent=w?(w.display_name+' wins with '+w.score+' points!'):'Match complete';}
 async function refreshFinalScores(){const {data}=await sb.from('match_players').select('*').eq('match_id',matchId).order('score',{ascending:false});if(data){scores=data;renderScores()}}
-$('create').onclick=async()=>{if(!await ensureAuth())return;const name=$('nickname').value.trim()||'Player';const {data,error}=await sb.rpc('create_match',{p_display_name:name,p_max_players:2});if(error){say(error.message,true);return}await enterRoom(data.match_id,true,data.player_id)};
-$('join').onclick=async()=>{if(!await ensureAuth())return;const id=$('matchcode').value.trim();if(!id){say('Paste a match code first.',true);return}const name=$('nickname').value.trim()||'Player';const {data,error}=await sb.rpc('join_match',{p_match_id:id,p_display_name:name});if(error){say(error.message,true);return}await enterRoom(data.match_id,false,data.player_id)};
+$('create').onclick=async()=>{if(!await ensureAuth())return;const name=$('nickname').value.trim()||'Player';await sb.rpc('save_player_profile',{p_display_name:name,p_avatar_emoji:localProfile.avatar||'🧩'});const {data,error}=await sb.rpc('create_match',{p_display_name:name,p_max_players:2});if(error){say(error.message,true);return}await enterRoom(data.match_id,true,data.player_id)};
+$('join').onclick=async()=>{if(!await ensureAuth())return;const id=$('matchcode').value.trim();if(!id){say('Paste a match code first.',true);return}const name=$('nickname').value.trim()||'Player';await sb.rpc('save_player_profile',{p_display_name:name,p_avatar_emoji:localProfile.avatar||'🧩'});const {data,error}=await sb.rpc('join_match',{p_match_id:id,p_display_name:name});if(error){say(error.message,true);return}await enterRoom(data.match_id,false,data.player_id)};
 $('start').onclick=async()=>{const {error}=await sb.rpc('start_match',{p_match_id:matchId});if(error){$('roomstatus').textContent=error.message;return}await refreshRoom()};
 $('copy').onclick=async()=>{await navigator.clipboard.writeText(matchId);$('copy').textContent='COPIED'};
 $('leave').onclick=()=>{if(roomChannel)sb.removeChannel(roomChannel);if(poll)clearInterval(poll);matchId=null;show('entry')};
