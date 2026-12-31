@@ -1,5 +1,5 @@
-const CACHE='ulm-puzzle-v7';
-const ASSETS=['/','/manifest.webmanifest','/icon.svg','/multiplayer.html','/features.js','/cloud-features.js','/modes.js'];
+const CACHE='ulm-puzzle-v8';
+const ASSETS=['/','/manifest.webmanifest','/icon.svg','/multiplayer.html','/features.js','/cloud-features.js','/modes.js','/ultimate-platform.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
