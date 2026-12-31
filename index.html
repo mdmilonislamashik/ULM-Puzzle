@@ -447,7 +447,7 @@ main .cell.on,main .mini i:not(.empty){background:var(--active-block-gradient,li
 main{margin-inline:auto!important;left:auto!important;right:auto!important}
 
 /* Victory celebrations — gameplay only; approved cover markup is untouched. */
-#winCelebration{position:fixed;inset:0;z-index:60;display:none;place-items:center;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 50% 48%,#17264bd9,#050817a8 72%);backdrop-filter:blur(3px)}
+#winCelebration{position:fixed;inset:0;z-index:60;display:none;place-items:center;overflow:hidden;pointer-events:auto;background:radial-gradient(circle at 50% 48%,#17264bd9,#050817a8 72%);backdrop-filter:blur(3px)}
 #winCelebration.active{display:grid;animation:winFade .35s ease both}
 .win-core{position:relative;text-align:center;padding:25px 28px;border:1px solid #ffe6a0aa;border-radius:26px;background:linear-gradient(145deg,#29345ceF,#101a35f2);box-shadow:0 0 35px #ffd65b55,0 24px 70px #000b;animation:winPop .65s cubic-bezier(.16,1.3,.35,1) both;max-width:min(90vw,390px)}
 .win-trophy{font-size:clamp(54px,14vw,82px);line-height:1;filter:drop-shadow(0 8px 12px #ffc34c88);animation:trophyBounce .9s ease-in-out infinite alternate}
@@ -468,6 +468,11 @@ main{margin-inline:auto!important;left:auto!important;right:auto!important}
 @keyframes winConfetti{0%{transform:translate3d(0,0,0) rotate(0) scale(.2);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--rot)) scale(1);opacity:0}}
 @keyframes milestonePulse{from{filter:brightness(1)}to{filter:brightness(1.35) saturate(1.25)}}
 @media(prefers-reduced-motion:reduce){#winCelebration.active,.win-core,.win-trophy,.win-particle{animation:none!important}}
+
+
+.win-next{display:block;width:100%;margin:18px auto 0;padding:13px 20px;border:0;border-radius:14px;background:linear-gradient(110deg,#ffe27a,#ffad42);color:#24152a;font-size:15px;font-weight:1000;letter-spacing:1.2px;box-shadow:0 8px 24px #ffbf4d55;pointer-events:auto;cursor:pointer;animation:winPop .55s .2s both}
+.win-next:active{transform:scale(.97)}
+.win-particle{pointer-events:none}
 
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
@@ -548,8 +553,9 @@ function celebrateWin(wonLevel){
  const milestone=wonLevel%10===0, decade=((Math.floor(wonLevel/10)-1)%3)+1;
  if(milestone)overlay.classList.add('milestone-'+decade);
  const core=document.createElement('div');core.className='win-core';
- core.innerHTML='<div class="win-trophy">🏆</div><div class="win-title">CONGRATULATIONS!</div><div class="win-sub">LEVEL '+String(wonLevel).padStart(2,'0')+' COMPLETED</div>'+(milestone?'<div class="win-milestone">✦ '+wonLevel+' LEVEL MILESTONE ✦</div>':'');
+ core.innerHTML='<div class="win-trophy">🏆</div><div class="win-title">CONGRATULATIONS!</div><div class="win-sub">LEVEL '+String(wonLevel).padStart(2,'0')+' COMPLETED</div>'+(milestone?'<div class="win-milestone">✦ '+wonLevel+' LEVEL MILESTONE ✦</div>':'')+'<button type="button" class="win-next" id="winNextLevel">NEXT LEVEL →</button>';
  overlay.append(core);
+ $('winNextLevel').onclick=()=>{clearTimeout(window.ulpWinTimer);overlay.className='';overlay.innerHTML='';$('modalBtn').click()};
  const symbols=milestone?['✨','🌟','🎊','💎','⭐','🏆']:['✦','✨','🎉','⭐','◆'];
  for(let i=0;i<(milestone?64:38);i++){
   const p=document.createElement('span');p.className='win-particle';p.textContent=symbols[i%symbols.length];
