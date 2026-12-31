@@ -3,7 +3,7 @@
 const KEY='ulpFeaturePackV1';
 const defaults={profile:{name:'Player',avatar:'🧩'},coins:100,unlockedThemes:['aurora'],theme:'aurora',achievements:[],stats:{wins:0,totalMoves:0,totalLines:0,bestScore:0,highestLevel:1,maxCombo:0,dailyClaims:0},daily:{}};
 let data;
-try{data={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};data.profile={...defaults.profile,...(data.profile||{})};data.stats={...defaults.stats,...(data.stats||{})};data.unlockedThemes=data.unlockedThemes||['aurora'];data.achievements=data.achievements||[];data.daily=data.daily||{}}catch{data=JSON.parse(JSON.stringify(defaults))}
+try{data={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};data.profile={...defaults.profile,...(data.profile||{})};data.coins=Number.isFinite(Number(data.coins))?Math.max(0,Number(data.coins)):defaults.coins;data.stats={...defaults.stats,...(data.stats||{})};data.unlockedThemes=data.unlockedThemes||['aurora'];data.achievements=data.achievements||[];data.daily=data.daily||{}}catch{data=JSON.parse(JSON.stringify(defaults))}
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
