@@ -2,8 +2,11 @@ package com.ulm.puzzle;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -11,9 +14,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
-import android.widget.TextView;
-import android.widget.Button;
-import android.view.Gravity;
 
 public class MainActivity extends Activity {
     private static final String GAME_URL = "https://ulm-puzzle.vercel.app/";
@@ -26,6 +26,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(8, 13, 27));
         getWindow().setNavigationBarColor(Color.rgb(8, 13, 27));
+
+        // Android 15 enforces edge-to-edge for target SDK 35. Apply the
+        // system-bar insets to the app container so the game never sits
+        // underneath the status bar/notch or the navigation bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         buildScreen();
         loadGame();
     }
@@ -33,6 +40,21 @@ public class MainActivity extends Activity {
     private void buildScreen() {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(8, 13, 27));
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top;
+            int bottom;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                top = bars.top;
+                bottom = bars.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -69,6 +91,7 @@ public class MainActivity extends Activity {
             FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP);
         root.addView(progress, progressParams);
         setContentView(root);
+        root.requestApplyInsets();
     }
 
     private void loadGame() {
