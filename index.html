@@ -74,6 +74,66 @@ main{max-width:980px;margin:0 auto;padding:18px clamp(12px,3vw,26px) 36px}
 @media(max-width:650px){main{padding:10px 10px 26px}.head{top:4px;border-radius:14px;gap:6px}.head .btn{font-size:10px;padding:9px 10px}.panel{border-radius:16px}.board{gap:4px;padding:6px}.piece{min-height:88px;padding:8px}.stats{gap:6px}.stat{padding:10px 7px}}
 @media(prefers-reduced-motion:reduce){.cell,.btn,.piece,.progress i{transition:none!important;animation:none!important}}
 
+
+/* One-screen gameplay layout; the approved cover above remains untouched. */
+html,body{height:100%;overflow:hidden}
+body{min-height:0}
+main{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:10px clamp(10px,2vw,22px)}
+.head{position:relative;top:auto;flex:0 0 auto;margin-bottom:7px}
+.hero{flex:0 0 auto;margin:3px 0 7px}
+.stats{flex:0 0 auto;margin-bottom:7px}
+.progress{flex:0 0 auto;margin-bottom:8px}
+.layout{flex:1 1 auto;min-height:0;align-items:stretch}
+.layout>.panel,.side,.side>.panel{min-height:0}
+.side{gap:8px;overflow:hidden}
+.board{width:min(100%,calc(100dvh - 310px));max-height:100%;margin-inline:auto}
+.panel{padding:11px}
+.piece{min-height:78px}
+.hint{margin:7px 0 0}
+.actions{margin-top:7px}
+.actions button{min-height:36px;padding:7px 4px}
+#suggestion{min-height:34px;margin-top:7px;padding:7px 10px}
+@media(max-width:650px){
+  main{padding:6px 8px;gap:0}
+  .head{margin-bottom:5px;padding:7px 9px;border-radius:12px}
+  .brand{gap:7px}.logo{width:34px;height:34px;border-radius:10px;font-size:20px}
+  .brand h1{font-size:18px}.brand small{font-size:7px;letter-spacing:1px}
+  .head .btn{min-height:34px;font-size:9px;padding:6px 8px}
+  .hero{margin:2px 0 5px}
+  .eyebrow{font-size:9px;letter-spacing:1.4px}
+  .level{font-size:20px}
+  .levelmeta{font-size:8px;margin:2px 0 0}
+  .timer{min-width:78px;padding:6px 9px;border-radius:11px}
+  .timer small{font-size:8px}.timer b{font-size:21px}
+  .stats{gap:6px;margin-bottom:5px}
+  .stat{padding:7px 8px;border-radius:11px}
+  .stat small{font-size:8px;letter-spacing:1px}
+  .stat strong{font-size:17px}
+  .progress{height:5px;margin-bottom:6px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:6px}
+  .layout>.panel{padding:8px 9px;border-radius:14px;display:flex;flex-direction:column;justify-content:center}
+  .panel h3{font-size:10px;margin:0 0 6px}
+  .board{width:min(100%,calc(100dvh - 405px));max-height:100%;gap:3px;padding:5px;border-radius:12px}
+  #suggestion{font-size:9px;min-height:29px;margin-top:5px;padding:5px 8px}
+  .actions{gap:5px;margin-top:5px}
+  .actions button{font-size:9px;min-height:31px;padding:5px 3px;border-radius:9px}
+  .side{display:block;overflow:visible}
+  .side>.panel:first-child{padding:7px 9px;border-radius:13px}
+  .side>.panel:nth-child(2),.hint{display:none!important}
+  .pieces{gap:6px}
+  .piece{min-height:62px;padding:5px;border-radius:10px}
+  .mini{gap:2px}.mini i{width:clamp(9px,2.2vw,14px);height:clamp(9px,2.2vw,14px)}
+}
+@media(max-width:650px) and (max-height:740px){
+  main{padding-top:4px;padding-bottom:4px}
+  .head{padding-top:5px;padding-bottom:5px}
+  .board{width:min(100%,calc(100dvh - 410px));gap:2px;padding:4px}
+  .layout{gap:4px}
+  .side>.panel:first-child{padding-top:5px;padding-bottom:5px}
+  .piece{min-height:54px}
+  .actions button{min-height:28px}
+}
+@media(prefers-reduced-motion:reduce){.cell,.piece,.btn{animation:none!important;transition:none!important}}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
@@ -134,7 +194,7 @@ function moveDrag(ev){if(!drag)return;ev.preventDefault();const cell=boardCellAt
 function removeDragListeners(){document.removeEventListener('pointermove',moveDrag);document.removeEventListener('pointerup',endDrag);document.removeEventListener('pointercancel',cancelDrag)}
 function endDrag(ev){if(!drag)return;const d=drag,cell=boardCellAt(ev.clientX,ev.clientY),tap=!!ev.target?.closest?.('.piece');removeDragListeners();drag=null;if(cell&&d.c)place(d.i,d.c.y,d.c.x);else if(tap){selected=d.i;renderPieces();render();$('suggestion').textContent='ব্লক সিলেক্ট হয়েছে — এখন বোর্ডের একটি বৈধ ঘরে ট্যাপ করুন';}else{render();$('suggestion').textContent='ব্লকটি আবার চেষ্টা করুন';say('ব্লকটি বোর্ডের বৈধ ঘরে ছাড়ুন')}}
 function cancelDrag(){removeDragListeners();drag=null;render()}
-function place(i,y,x){let s=pieces[i];if(!s||ended)return;let c=near(s,y,x);if(!c){say('এখানে জায়গা নেই');render();return}s.forEach(([a,b])=>cells[(c.y+a)*8+c.x+b]=1);pieces[i]=null;score+=s.length;moveCount++;let clear=new Set(),lineCount=0;for(let r=0;r<8;r++){let active=Array.from({length:8},(_,x)=>x).filter(x=>mask[r*8+x]);if(active.length&&active.every(x=>cells[r*8+x])){lineCount++;active.forEach(x=>clear.add(r*8+x))}}for(let x=0;x<8;x++){let active=Array.from({length:8},(_,r)=>r).filter(r=>mask[r*8+x]);if(active.length&&active.every(r=>cells[r*8+x])){lineCount++;active.forEach(r=>clear.add(r*8+x))}}if(clear.size){score+=lineCount*25+Math.max(0,lineCount-1)*15;clear.forEach(k=>cells[k]=0);say('✦ '+lineCount+' LINE BONUS!');tone(900)}else tone();buzz();render();stats();if(score>=target()){finish(true);return}if(pieces.every(p=>!p)){pieces=[rand(),rand(),rand()];renderPieces()}else renderPieces();if(!hasMove())finish(false)}
+function place(i,y,x){let s=pieces[i];if(!s||ended)return;let c=near(s,y,x);if(!c){say('এখানে জায়গা নেই');render();return}s.forEach(([a,b])=>cells[(c.y+a)*8+c.x+b]=1);pieces[i]=null;score+=s.length;moveCount++;let clear=new Set(),lineCount=0;for(let r=0;r<8;r++){let active=Array.from({length:8},(_,x)=>x).filter(x=>mask[r*8+x]);if(active.length&&active.every(x=>cells[r*8+x])){lineCount++;active.forEach(x=>clear.add(r*8+x))}}for(let x=0;x<8;x++){let active=Array.from({length:8},(_,r)=>r).filter(r=>mask[r*8+x]);if(active.length&&active.every(r=>cells[r*8+x])){lineCount++;active.forEach(r=>clear.add(r*8+x))}}if(clear.size){score+=lineCount*25+Math.max(0,lineCount-1)*15;clear.forEach(k=>cells[k]=0);say('✦ '+lineCount+' LINE BONUS!');tone(900)}else {/* Silent placement: sound feedback is reserved for line clears. */}buzz();render();stats();if(score>=target()){finish(true);return}if(pieces.every(p=>!p)){pieces=[rand(),rand(),rand()];renderPieces()}else renderPieces();if(!hasMove())finish(false)}
 function hasMove(){return pieces.some(s=>s&&Array.from({length:64},(_,i)=>i).some(i=>valid(s,i/8|0,i%8)))}
 function stats(){let p=Math.min(100,score/target()*100);$('score').textContent=score;$('target').textContent=target();$('best').textContent=best;$('level').textContent=String(level).padStart(2,'0');$('progress').style.width=p+'%';$('remaining').textContent=Math.max(0,target()-score);$('levelTime').textContent='+'+(levelTime()-180)+'s';$('timeBonus').textContent=levelTime()+'s';}
 function say(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
