@@ -3,7 +3,7 @@ const KEY='ulpNewModesV1', $=id=>document.getElementById(id);
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return {}}};
 let data=read();data.history=Array.isArray(data.history)?data.history:[];data.missions=data.missions||{};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const missions=[
  {id:'moves',title:'BLOCK BUILDER',desc:'Place 10 blocks today',goal:10},
@@ -12,6 +12,7 @@ const missions=[
 ];
 function mission(){if(data.missionDay!==today()){data.missionDay=today();data.missionIndex=Math.floor(Date.now()/86400000)%missions.length;data.missionProgress=0;data.missionClaimed=false;save()}return missions[data.missionIndex||0]}
 function panel(){return $('featureContent')}
+function coinBalance(){try{const n=Number(window.ulpFeatureData?.coins);if(Number.isFinite(n))return n;const p=JSON.parse(localStorage.getItem('ulpFeaturePackV1')||'{}');return Number.isFinite(Number(p.coins))?Number(p.coins):100}catch{return 100}}
 function note(t){const el=$('toast');if(el){el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1900)}}
 function button(id,label,extra=''){return '<button class="feature-btn" id="'+id+'" '+extra+'>'+label+'</button>'}
 function render(){
@@ -21,7 +22,8 @@ function render(){
  const events=[{name:'NEW YEAR BLOCK FEST',desc:'Daily score and line-clear bonus event',icon:'🎆'}];
  const hist=data.history.slice(0,8);
  panel().innerHTML=
- '<div class="feature-note">🎯 TEN NEW FEATURES · Local solo records stay on this device. Friend challenges use a shareable score link.</div>'+
+ '<div class="feature-note" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🎯 TEN NEW FEATURES · Local solo records stay on this device.</span><b id="modeCoinBalance">🪙 '+coinBalance()+' COINS</b></div>'+
+ '<div class="feature-note" style="margin-top:7px">Friend challenges use a shareable score link.</div>'+
  '<div class="feature-tile" style="margin-top:10px"><b>01 · MISSION & TASK SYSTEM</b><p class="feature-muted">'+m.title+' — '+m.desc+'</p><div class="feature-row"><span>'+p+' / '+m.goal+'</span><b>'+Math.min(100,Math.round(p/m.goal*100))+'%</b></div><div class="feature-progress"><i style="width:'+Math.min(100,p/m.goal*100)+'%"></i></div>'+button('claimMission',claimed?'MISSION CLAIMED ✓':'CLAIM 30 COINS',claimed||p<m.goal?'disabled':'')+'</div>'+
  '<div class="feature-tile" style="margin-top:9px"><b>02 · COMBO ATTACK ANIMATION</b><p class="feature-muted">Clear multiple lines in a move to trigger a full-screen combo burst and bonus callout. Active automatically during play.</p><span class="feature-pill">AUTO ENABLED</span></div>'+
  '<div class="feature-grid" style="margin-top:9px">'+
@@ -52,7 +54,7 @@ function handleClick(e){const b=e.target.closest('button');if(!b)return;
 document.addEventListener('click',handleClick);
 const tabs=$('featureTabs');if(tabs&&!tabs.querySelector('[data-tab="newmodes"]')){const b=document.createElement('button');b.dataset.tab='newmodes';b.textContent='NEW MODES';tabs.append(b)}
 tabs?.addEventListener('click',e=>{if(e.target.closest('[data-tab="newmodes"]')){e.stopImmediatePropagation();tabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===e.target));render()}},true);
-window.addEventListener('ulp:move',e=>{const d=e.detail||{};if(data.missionDay!==today()){data.missionDay=today();data.missionIndex=Math.floor(Date.now()/86400000)%missions.length;data.missionProgress=0;data.missionClaimed=false}const m=mission();if(m.id==='moves')data.missionProgress=Math.min(m.goal,(data.missionProgress||0)+1);if(m.id==='lines')data.missionProgress=Math.min(m.goal,(data.missionProgress||0)+(d.lines||0));if(m.id==='score')data.missionProgress=Math.max(data.missionProgress||0,d.score||0);save();if((d.lines||0)>=2){const el=document.createElement('div');el.textContent='🔥 '+(d.lines||0)+' LINE COMBO!';el.style.cssText='position:fixed;inset:0;z-index:100;display:grid;place-items:center;width:100vw;height:100dvh;padding:24px;box-sizing:border-box;border:0;border-radius:0;background:radial-gradient(ellipse at center,rgba(124,45,18,.82),rgba(30,10,50,.72) 55%,rgba(0,0,0,.18));color:#fff;font-weight:1000;font-size:clamp(28px,8vw,56px);text-align:center;text-shadow:0 4px 20px #ff9f45;pointer-events:none;animation:ulpCombo .9s ease both';document.body.append(el);setTimeout(()=>el.remove(),950)}});
+window.addEventListener('ulp:move',e=>{const d=e.detail||{};if(data.missionDay!==today()){data.missionDay=today();data.missionIndex=Math.floor(Date.now()/86400000)%missions.length;data.missionProgress=0;data.missionClaimed=false}const m=mission();if(m.id==='moves')data.missionProgress=Math.min(m.goal,(data.missionProgress||0)+1);if(m.id==='lines')data.missionProgress=Math.min(m.goal,(data.missionProgress||0)+(d.lines||0));if(m.id==='score')data.missionProgress=Math.max(data.missionProgress||0,d.score||0);save();const wallet=$('modeCoinBalance');if(wallet)wallet.textContent='🪙 '+coinBalance()+' COINS';if((d.lines||0)>=2){const el=document.createElement('div');el.textContent='🔥 '+(d.lines||0)+' LINE COMBO!';el.style.cssText='position:fixed;inset:0;z-index:100;display:grid;place-items:center;width:100vw;height:100dvh;padding:24px;box-sizing:border-box;border:0;border-radius:0;background:radial-gradient(ellipse at center,rgba(124,45,18,.82),rgba(30,10,50,.72) 55%,rgba(0,0,0,.18));color:#fff;font-weight:1000;font-size:clamp(28px,8vw,56px);text-align:center;text-shadow:0 4px 20px #ff9f45;pointer-events:none;animation:ulpCombo .9s ease both';document.body.append(el);setTimeout(()=>el.remove(),950)}});
 window.addEventListener('ulp:round-end',e=>{const d=e.detail||{};if(window.ulpChallengeTarget){note((d.score||0)>window.ulpChallengeTarget?'🏆 CHALLENGE WON! You beat '+window.ulpChallengeTarget+' points.':'Challenge target: '+window.ulpChallengeTarget+' points. Try again!')}data.history.unshift({mode:d.mode||'Classic',modeKey:d.mode==='timeAttack'?'timeAttack':d.mode==='survival'?'survival':d.mode==='custom'?'custom':'classic',level:d.level||1,score:d.score||0,moves:d.moves||0,lines:d.lines||0,date:new Date().toLocaleDateString()});data.history=data.history.slice(0,20);save();if($('featureHub')?.classList.contains('show')&&document.querySelector('#featureTabs button.active')?.dataset.tab==='newmodes')render()});
 const q=new URLSearchParams(location.search).get('challenge');if(q&&/^\d+$/.test(q)){const n=Math.min(500,+q);setTimeout(()=>note('FRIEND CHALLENGE: beat '+n+' points!'),1200);window.ulpChallengeTarget=n}
 const style=document.createElement('style');style.textContent='@keyframes ulpCombo{0%{opacity:0;transform:scale(.88)}25%{opacity:1;transform:scale(1.05)}80%{opacity:1}100%{opacity:0;transform:scale(1.02)}}';document.head.append(style);
