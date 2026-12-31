@@ -134,6 +134,67 @@ main{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;
   .actions button{min-height:28px}
 }
 @media(prefers-reduced-motion:reduce){.cell,.piece,.btn{animation:none!important;transition:none!important}}
+
+/* Final compact portrait layout: board and all three pieces stay in one viewport. */
+@media(max-width:650px){
+  html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+  main{width:100%;height:100vh;height:100dvh;max-height:100dvh;min-height:0;overflow:hidden;padding:5px 7px;gap:0}
+  .head{flex:0 0 auto;margin:0 0 4px;padding:5px 7px;min-height:42px}
+  .brand{gap:5px;min-width:0}
+  .logo{width:29px;height:29px;font-size:17px}
+  .brand h1{font-size:15px;letter-spacing:.3px}
+  .brand small{font-size:6px;letter-spacing:.5px}
+  .head .btn{min-height:29px;padding:4px 6px;font-size:8px;white-space:nowrap}
+  .hero{flex:0 0 auto;margin:1px 2px 4px}
+  .eyebrow{font-size:8px;letter-spacing:1px}
+  .level{font-size:17px;line-height:1.05}
+  .levelmeta{font-size:7px;gap:7px;margin:2px 0 0}
+  .timer{min-width:66px;padding:4px 7px}
+  .timer small{font-size:7px}.timer b{font-size:18px}
+  .stats{flex:0 0 auto;gap:5px;margin:0 0 4px}
+  .stat{padding:5px 6px;border-radius:9px}
+  .stat small{font-size:7px;letter-spacing:.5px}
+  .stat strong{font-size:15px;line-height:1.1}
+  .progress{flex:0 0 4px;height:4px;margin:0 1px 5px}
+  .layout{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(94px, .36fr);grid-template-rows:minmax(0,1fr);gap:5px;align-items:stretch}
+  .layout>.panel{min-width:0;min-height:0;margin:0;padding:6px;border-radius:11px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
+  .panel h3{flex:0 0 auto;font-size:8px;letter-spacing:.6px;line-height:1.2;margin:0 0 5px;white-space:nowrap}
+  #boardShape{font-size:7px;letter-spacing:0}
+  .board{flex:0 0 auto;width:min(100%,calc(100dvh - 300px));height:auto;max-height:calc(100% - 88px);aspect-ratio:1;align-self:center;gap:2px;padding:4px;border-radius:9px}
+  #suggestion{flex:0 0 auto;width:100%;min-height:30px;margin:5px 0 0;padding:4px 5px;border-radius:8px;font-size:8px;line-height:1.25;text-align:center}
+  .actions{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:5px 0 0}
+  .actions button{min-width:0;min-height:27px;padding:3px 1px;border-radius:7px;font-size:7px;line-height:1.1;white-space:nowrap}
+  .side{display:flex;flex-direction:column;min-width:0;min-height:0;gap:0;overflow:hidden}
+  .side>.panel:first-child{flex:1 1 auto;min-height:0;padding:6px 5px;border-radius:11px;display:flex;flex-direction:column;overflow:hidden}
+  .side>.panel:first-child h3{font-size:8px;white-space:normal;text-align:center}
+  .side>.panel:first-child h3 .muted{float:none!important;display:block;font-size:6px;margin-top:2px}
+  .pieces{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+  .piece{width:100%;height:100%;min-height:0;padding:3px;border-radius:8px;overflow:hidden}
+  .mini{gap:1px;max-width:100%;max-height:100%}
+  .mini i{width:clamp(7px,2.4vw,11px);height:clamp(7px,2.4vw,11px);border-radius:2px}
+  .side>.panel:nth-child(2),.hint{display:none!important}
+}
+@media(max-width:650px) and (max-height:700px){
+  main{padding-top:3px;padding-bottom:3px}
+  .head{min-height:36px;margin-bottom:2px;padding:3px 6px}
+  .hero{margin-bottom:2px}
+  .levelmeta{display:none}
+  .stats{margin-bottom:2px}
+  .progress{margin-bottom:3px}
+  .layout>.panel{padding:4px}
+  .board{width:min(100%,calc(100dvh - 230px));max-height:calc(100% - 68px);gap:1px;padding:3px}
+  #suggestion{min-height:24px;margin-top:3px;font-size:7px}
+  .actions{margin-top:3px}
+  .actions button{min-height:23px;font-size:6px}
+  .side>.panel:first-child{padding:4px}
+  .pieces{gap:3px}
+}
+@media(max-width:650px) and (orientation:landscape){
+  .layout{grid-template-columns:minmax(0,1fr) 100px}
+  .board{width:min(100%,calc(100dvh - 185px));max-height:calc(100% - 65px)}
+  .head .brand small{display:none}
+  .levelmeta{display:none}
+}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
