@@ -12,6 +12,7 @@ async function ensureAuth(){
  return data.user;
 }
 const userPromise=ensureAuth();
+userPromise.then(user=>{window.ulpCloudUser=user||null;});
 function fail(error){return {data:null,error:error?.message||String(error||'Cloud service unavailable')}}
 window.ulpCloud={
  async ready(){const user=await userPromise;return user?{user}:{error:authError||'Guest sign-in is unavailable. Enable Anonymous Sign-ins in Supabase Auth.'}},
