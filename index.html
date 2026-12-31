@@ -437,6 +437,9 @@ main .cell.ghost{background:linear-gradient(145deg,#fff,hsl(var(--theme-h) 100% 
 main .btn.primary,main .progress i{background:linear-gradient(100deg,hsl(var(--theme-h) 95% 65%),hsl(calc(var(--theme-h) + 55) 90% 68%))!important}
 main .piece.selected{border-color:hsl(var(--theme-h) 100% 78%)!important;box-shadow:0 0 0 2px hsl(var(--theme-h) 95% 65% / .3),0 0 18px hsl(var(--theme-h) 95% 60% / .2)!important}
 
+
+/* Level-specific live color overrides; runtime palette changes on every level. */
+main .cell.on,main .mini i:not(.empty){background:var(--active-block-gradient,linear-gradient(145deg,#fff,#f90))!important}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
@@ -479,13 +482,21 @@ let cells=[],mask=[],pieces=[],score=0,level=1,time=180,selected=-1,drag=null,en
 const target=()=>100+(level-1)*60;
 const levelTime=()=>180+(level-1)*15;
 const palette=()=>palettes[(level-1)%palettes.length];
-const rand=()=>{let s=shapes[Math.random()*shapes.length|0].map(p=>p.slice());if(Math.random()<.5)s=s.map(([r,c])=>[c,r]);return s};
+const rand=()=>{
+ let max=level<=2?3:level<=4?4:level<=7?5:6;
+ let min=level<=2?1:level<=4?2:level<=7?2:1;
+ let pool=shapes.filter(s=>s.length>=min&&s.length<=max);
+ let s=pool[Math.random()*pool.length|0].map(p=>p.slice());
+ if(Math.random()<.5)s=s.map(([r,c])=>[c,r]);
+ if(Math.random()<.22)s=s.map(([r,c])=>[r,Math.max(...s.map(p=>p[1]))-c]);
+ return s;
+};
 const buzz=()=>{if(vibe&&navigator.vibrate)navigator.vibrate(18)};
 const tone=(f=600)=>{if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.045;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}catch{}};
 function choosePattern(){shapeIndex=(level-1)%patterns.length;if(level<=patterns.length){const p=patterns[shapeIndex];mask=Array.from({length:64},(_,i)=>p.mask(i/8|0,i%8));$('boardShape').textContent=p.name;return}let seed=(level*2654435761)>>>0;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};const holes=level%3===0?.16:.11;mask=Array.from({length:64},(_,i)=>{const r=i/8|0,c=i%8;return rnd()>holes||(r>=2&&r<=5&&c>=2&&c<=5)});$('boardShape').textContent='INFINITE ARENA '+String(level).padStart(2,'0')}
 function boardInit(){cells=Array(64).fill(0);choosePattern();$('board').innerHTML='';for(let i=0;i<64;i++){let e=document.createElement('div');e.className='cell'+(!mask[i]?' blocked':'');e.dataset.i=i;$('board').append(e)}}
-function render(){document.querySelectorAll('.cell').forEach((e,i)=>{e.className='cell'+(!mask[i]?' blocked':'')+(cells[i]?' on':'')});}
-function drawPiece(s,container,small=false){let h=Math.max(...s.map(p=>p[0]))+1,w=Math.max(...s.map(p=>p[1]))+1,m=document.createElement('div');m.className='mini'+(small?' mini-drag':'');m.style.gridTemplateColumns='repeat('+w+',1fr)';m.style.gridTemplateRows='repeat('+h+',1fr)';for(let y=0;y<h;y++)for(let x=0;x<w;x++){let q=document.createElement('i');if(!s.some(p=>p[0]===y&&p[1]===x))q.className='empty';m.append(q)}container.append(m)}
+function render(){document.querySelectorAll('.cell').forEach((e,i)=>{e.className='cell'+(!mask[i]?' blocked':'')+(cells[i]?' on':'');if(cells[i]){e.style.setProperty('background',window.ulpBlockGradient,'important');e.style.setProperty('border-color',window.ulpBlockBorder,'important')}else{e.style.removeProperty('background');e.style.removeProperty('border-color')}});}
+function drawPiece(s,container,small=false){let h=Math.max(...s.map(p=>p[0]))+1,w=Math.max(...s.map(p=>p[1]))+1,m=document.createElement('div');m.className='mini'+(small?' mini-drag':'');m.style.gridTemplateColumns='repeat('+w+',1fr)';m.style.gridTemplateRows='repeat('+h+',1fr)';for(let y=0;y<h;y++)for(let x=0;x<w;x++){let q=document.createElement('i');if(!s.some(p=>p[0]===y&&p[1]===x))q.className='empty';else{q.style.setProperty('background',window.ulpBlockGradient,'important');q.style.setProperty('border-color',window.ulpBlockBorder,'important')}m.append(q)}container.append(m)}
 function renderPieces(){$('pieces').innerHTML='';pieces.forEach((s,i)=>{let e=document.createElement('div');e.className='piece'+(selected===i?' selected':'')+(!s?' used':'');if(s){drawPiece(s,e);e.onpointerdown=ev=>beginDrag(ev,i,e)}$('pieces').append(e)})}
 function valid(s,y,x){return s.every(([dy,dx])=>{let r=y+dy,c=x+dx,k=r*8+c;return r>=0&&r<8&&c>=0&&c<8&&mask[k]&&!cells[k]})}
 function near(s,y,x,radius=3){let out=null,d=Infinity;for(let a=-radius;a<=radius;a++)for(let b=-radius;b<=radius;b++){let dist=a*a+b*b;if(dist<d&&valid(s,y+a,x+b)){d=dist;out={y:y+a,x:x+b}}}return out}
@@ -504,11 +515,19 @@ function say(t){$('toast').textContent=t;$('toast').classList.add('show');setTim
 function finish(win){ended=true;clearInterval(clock);if(score>best){best=score;localStorage.ulpBest=best}stats();$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
 
 function applyLevelTheme(){
-  // Golden-angle hue progression: every level receives a fresh color family without a fixed palette limit.
-  const hue=((level-1)*137.50776405+18)%360;
-  $('main')?.style.setProperty('--theme-h',hue.toFixed(2));
-  $('main')?.style.setProperty('--theme-s',(76+(level%4)*5)+'%');
-  $('main')?.style.setProperty('--theme-l',(54+(level%3)*3)+'%');
+ const hue=((level-1)*137.50776405+18)%360, h2=(hue+42)%360, h3=(hue+190)%360;
+ const root=document.documentElement, main=$('main');
+ const set=(el,k,v)=>el&&el.style.setProperty(k,v,'important');
+ root.style.setProperty('--theme-h',hue.toFixed(2));
+ set(document.body,'background',`radial-gradient(ellipse at 50% 0%,hsl(${hue} 58% 20%),hsl(${h3} 45% 7%) 72%)`);
+ set(main,'background',`linear-gradient(145deg,hsl(${hue} 52% 12%),hsl(${h3} 48% 8%))`);
+ document.querySelectorAll('.head,.panel,.stat,.timer,.piece').forEach(el=>{set(el,'background',`linear-gradient(145deg,hsl(${hue} 48% 18%),hsl(${h3} 48% 10%))`);set(el,'border-color',`hsl(${hue} 72% 66% / .48)`)});
+ set($('board'),'background',`linear-gradient(145deg,hsl(${hue} 45% 8%),hsl(${h3} 50% 14%))`);
+ set($('board'),'border-color',`hsl(${hue} 80% 70% / .65)`);
+ document.querySelectorAll('.cell').forEach(el=>{if(!el.classList.contains('on'))set(el,'background',el.classList.contains('blocked')?`repeating-linear-gradient(135deg,hsl(${h3} 35% 8%),hsl(${h3} 35% 8%) 5px,hsl(${hue} 30% 14%) 5px,hsl(${hue} 30% 14%) 10px)`:`linear-gradient(145deg,hsl(${hue} 36% 23%),hsl(${h3} 40% 13%))`);set(el,'border-color',`hsl(${hue} 48% 50% / .55)`)});
+ const colors=[`hsl(${hue} 100% 88%)`,`hsl(${hue} 96% 59%)`,`hsl(${h3} 82% 36%)`];
+ window.ulpBlockGradient=`linear-gradient(145deg,${colors[0]},${colors[1]} 52%,${colors[2]})`;
+ window.ulpBlockBorder=`hsl(${hue} 100% 90%)`;
 }
 function start(){applyLevelTheme();ended=false;score=0;time=levelTime();selected=-1;moveCount=0;boardInit();pieces=[rand(),rand(),rand()];renderPieces();render();stats();tick();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();if(time<=0)finish(false)},1000);$('suggestion').textContent='একটি 3D ব্লক ধরে বোর্ডে টানুন'}
 function tick(){$('time').textContent=String(time/60|0).padStart(2,'0')+':'+String(time%60).padStart(2,'0');$('time').style.color=time<=30?'#ff737f':'#fff'}
