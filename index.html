@@ -440,9 +440,14 @@ main .piece.selected{border-color:hsl(var(--theme-h) 100% 78%)!important;box-sha
 
 /* Level-specific live color overrides; runtime palette changes on every level. */
 main .cell.on,main .mini i:not(.empty){background:var(--active-block-gradient,linear-gradient(145deg,#fff,#f90))!important}
+
+.level-nav{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+.level-nav .btn{font-size:9px;padding:5px 8px;min-height:26px}
+@media(max-width:1100px){.level-nav{justify-content:center;gap:3px;margin-top:3px}.level-nav .btn{font-size:7px;padding:3px 5px;min-height:22px}}
+main{margin-inline:auto!important;left:auto!important;right:auto!important}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><main><header class="head"><div class="brand"><div class="logo">U</div><div><h1>ULM <span style="color:#76eafa">PUZZLE</span></h1><small>UNLIMITED 3D BLOCK BATTLE</small></div></div><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn" id="home">⌂ HOME</button></header>
-<div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
+<div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
 <div class="stats"><div class="stat"><small>YOUR SCORE</small><strong id="score">0</strong></div><div class="stat"><small>LEVEL TARGET</small><strong id="target">100</strong></div><div class="stat"><small>BEST SCORE</small><strong id="best">0</strong></div></div><div class="progress"><i id="progress"></i></div>
 <div class="layout"><section class="panel"><h3>▦ BATTLE BOARD <span id="boardShape">CLASSIC ARENA</span></h3><div class="board" id="board"></div><div id="suggestion">একটি 3D ব্লক ধরে বোর্ডে টানুন</div><div class="actions"><button class="btn" id="restart">↻ RESTART</button><button class="btn" id="sound">♫ SOUND ON</button><button class="btn" id="vibe">〰 VIBE ON</button></div></section><aside class="side"><section class="panel"><h3>✦ YOUR BLOCKS <span class="muted" style="float:right">DRAG OR TAP</span></h3><div class="pieces" id="pieces"></div><p class="hint">Drag a block onto the board. It snaps to the nearest valid space. Complete a full row or column to clear it!</p></section><section class="panel"><h3>LEVEL PROGRESS</h3><div style="display:flex;justify-content:space-between;align-items:center"><div><span class="muted">POINTS TO WIN</span><div style="font-size:23px;font-weight:900" id="remaining">100</div></div><span class="muted">Reach target<br>before time runs out</span></div></section></aside></div></main>
 <div class="modal" id="modal"><div class="modalbox"><div class="eyebrow" id="status">LEVEL COMPLETE</div><h2 id="modalTitle">Brilliant!</h2><p id="modalText"></p><button class="btn primary" id="modalBtn">NEXT LEVEL →</button></div></div><div class="toast" id="toast"></div>
@@ -508,11 +513,11 @@ function moveDrag(ev){if(!drag)return;ev.preventDefault();const cell=boardCellAt
 function removeDragListeners(){document.removeEventListener('pointermove',moveDrag);document.removeEventListener('pointerup',endDrag);document.removeEventListener('pointercancel',cancelDrag)}
 function endDrag(ev){if(!drag)return;const d=drag,cell=boardCellAt(ev.clientX,ev.clientY),tap=!!ev.target?.closest?.('.piece');removeDragListeners();drag=null;if(cell&&d.c)place(d.i,d.c.y,d.c.x);else if(tap){selected=d.i;renderPieces();render();$('suggestion').textContent='ব্লক সিলেক্ট হয়েছে — এখন বোর্ডের একটি বৈধ ঘরে ট্যাপ করুন';}else{render();$('suggestion').textContent='ব্লকটি আবার চেষ্টা করুন';say('ব্লকটি বোর্ডের বৈধ ঘরে ছাড়ুন')}}
 function cancelDrag(){removeDragListeners();drag=null;render()}
-function place(i,y,x){let s=pieces[i];if(!s||ended)return;let c=near(s,y,x);if(!c){say('এখানে জায়গা নেই');render();return}s.forEach(([a,b])=>cells[(c.y+a)*8+c.x+b]=1);pieces[i]=null;score+=s.length;moveCount++;let clear=new Set(),lineCount=0;for(let r=0;r<8;r++){let active=Array.from({length:8},(_,x)=>x).filter(x=>mask[r*8+x]);if(active.length&&active.every(x=>cells[r*8+x])){lineCount++;active.forEach(x=>clear.add(r*8+x))}}for(let x=0;x<8;x++){let active=Array.from({length:8},(_,r)=>r).filter(r=>mask[r*8+x]);if(active.length&&active.every(r=>cells[r*8+x])){lineCount++;active.forEach(r=>clear.add(r*8+x))}}if(clear.size){score+=lineCount*25+Math.max(0,lineCount-1)*15;clear.forEach(k=>cells[k]=0);say('✦ '+lineCount+' LINE BONUS!');tone(900)}else {/* Silent placement: sound feedback is reserved for line clears. */}buzz();render();stats();if(score>=target()){finish(true);return}if(pieces.every(p=>!p)){pieces=[rand(),rand(),rand()];renderPieces()}else renderPieces();if(!hasMove())finish(false)}
+function place(i,y,x){let s=pieces[i];if(!s||ended)return;let c=near(s,y,x);if(!c){say('এখানে জায়গা নেই');render();return}s.forEach(([a,b])=>cells[(c.y+a)*8+c.x+b]=1);pieces[i]=null;score+=s.length;moveCount++;let clear=new Set(),lineCount=0;for(let r=0;r<8;r++){let active=Array.from({length:8},(_,x)=>x).filter(x=>mask[r*8+x]);if(active.length&&active.every(x=>cells[r*8+x])){lineCount++;active.forEach(x=>clear.add(r*8+x))}}for(let x=0;x<8;x++){let active=Array.from({length:8},(_,r)=>r).filter(r=>mask[r*8+x]);if(active.length&&active.every(r=>cells[r*8+x])){lineCount++;active.forEach(r=>clear.add(r*8+x))}}if(clear.size){score+=lineCount*25+Math.max(0,lineCount-1)*15;clear.forEach(k=>cells[k]=0);say('✦ '+lineCount+' LINE BONUS!');tone(900)}else {/* Silent placement: sound feedback is reserved for line clears. */}buzz();render();stats();if(score>=target()){finish(true);return}if(pieces.every(p=>!p)){pieces=[rand(),rand(),rand()];renderPieces()}else renderPieces();saveGame();if(!hasMove())finish(false)}
 function hasMove(){return pieces.some(s=>s&&Array.from({length:64},(_,i)=>i).some(i=>valid(s,i/8|0,i%8)))}
 function stats(){let p=Math.min(100,score/target()*100);$('score').textContent=score;$('target').textContent=target();$('best').textContent=best;$('level').textContent=String(level).padStart(2,'0');$('progress').style.width=p+'%';$('remaining').textContent=Math.max(0,target()-score);$('levelTime').textContent='+'+(levelTime()-180)+'s';$('timeBonus').textContent=levelTime()+'s';}
 function say(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1500)}
-function finish(win){ended=true;clearInterval(clock);if(score>best){best=score;localStorage.ulpBest=best}stats();$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
+function finish(win){ended=true;clearInterval(clock);if(win){localStorage.setItem('ulpUnlockedLevel',String(Math.max(level+1,+(localStorage.ulpUnlockedLevel||1))))}else saveGame();if(score>best){best=score;localStorage.ulpBest=best}stats();$('status').textContent=win?'LEVEL COMPLETE':'LEVEL FAILED';$('modalTitle').textContent=win?'Outstanding!':'Keep going!';$('modalText').textContent=win?'Target reached! Next level brings a new board structure, more points and extra time.':'No valid block placement or time left. Try this level again.';$('modalBtn').textContent=win?'NEXT LEVEL →':'TRY AGAIN ↻';$('modal').classList.add('show')}
 
 function applyLevelTheme(){
  const hue=((level-1)*137.50776405+18)%360, h2=(hue+42)%360, h3=(hue+190)%360;
@@ -529,13 +534,30 @@ function applyLevelTheme(){
  window.ulpBlockGradient=`linear-gradient(145deg,${colors[0]},${colors[1]} 52%,${colors[2]})`;
  window.ulpBlockBorder=`hsl(${hue} 100% 90%)`;window.ulpEmptyGradient=`linear-gradient(145deg,hsl(${hue} 36% 23%),hsl(${h3} 40% 13%))`;window.ulpBlockedGradient=`repeating-linear-gradient(135deg,hsl(${h3} 35% 8%),hsl(${h3} 35% 8%) 5px,hsl(${hue} 30% 14%) 5px,hsl(${hue} 30% 14%) 10px)`;
 }
-function start(){applyLevelTheme();ended=false;score=0;time=levelTime();selected=-1;moveCount=0;boardInit();pieces=[rand(),rand(),rand()];renderPieces();render();stats();tick();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();if(time<=0)finish(false)},1000);$('suggestion').textContent='একটি 3D ব্লক ধরে বোর্ডে টানুন'}
-function tick(){$('time').textContent=String(time/60|0).padStart(2,'0')+':'+String(time%60).padStart(2,'0');$('time').style.color=time<=30?'#ff737f':'#fff'}
+
+const SAVE_KEY='ulpSoloSaveV1';
+function saveGame(){
+ if(ended)return;
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({level,score,time,cells,mask,pieces,moveCount,savedAt:Date.now()}))}catch(e){}
+}
+function readSave(){try{return JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){return null}}
+function restoreGame(){
+ const s=readSave();
+ if(!s||!Number.isInteger(s.level)||!Array.isArray(s.cells)||s.cells.length!==64||!Array.isArray(s.mask)||s.mask.length!==64||!Array.isArray(s.pieces)) {say('কোনো সেভ করা গেম পাওয়া যায়নি');return}
+ level=Math.max(1,s.level);score=Math.max(0,+s.score||0);time=Math.max(1,+s.time||levelTime());cells=s.cells.map(Boolean);mask=s.mask.map(Boolean);pieces=s.pieces;moveCount=+s.moveCount||0;ended=false;selected=-1;applyLevelTheme();$('board').innerHTML='';for(let i=0;i<64;i++){let e=document.createElement('div');e.className='cell'+(!mask[i]?' blocked':'');e.dataset.i=i;$('board').append(e)}$('boardShape').textContent=level<=patterns.length?patterns[level-1].name:'INFINITE ARENA '+String(level).padStart(2,'0');renderPieces();render();stats();tick();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();saveGame();if(time<=0)finish(false)},1000);$('suggestion').textContent='আপনার আগের গেম ফিরিয়ে আনা হয়েছে';say('গেম Restore হয়েছে');
+}
+function changeLevel(delta){
+ const next=Math.max(1,level+delta);if(next===level)return;
+ if(!ended)saveGame();
+ level=next;start();
+}
+function start(){applyLevelTheme();ended=false;score=0;time=levelTime();selected=-1;moveCount=0;boardInit();pieces=[rand(),rand(),rand()];renderPieces();render();stats();tick();saveGame();clearInterval(clock);clock=setInterval(()=>{if(ended)return;time--;tick();if(time<=0)finish(false)},1000);$('suggestion').textContent='একটি 3D ব্লক ধরে বোর্ডে টানুন'}
+function tick(){saveGame();$('time').textContent=String(time/60|0).padStart(2,'0')+':'+String(time%60).padStart(2,'0');$('time').style.color=time<=30?'#ff737f':'#fff'}
 $('play').onclick=()=>{$('cover').style.display='none';start()};
 $('multiplayer').onclick=()=>{location.href='/multiplayer.html'};
 $('home').onclick=()=>{$('cover').style.display='grid';ended=true;clearInterval(clock)};
-$('restart').onclick=start;
-$('modalBtn').onclick=()=>{if($('status').textContent==='LEVEL COMPLETE')level++;$('modal').classList.remove('show');start()};
+$('restart').onclick=()=>{localStorage.removeItem(SAVE_KEY);start()};$('prevLevel').onclick=()=>changeLevel(-1);$('nextLevel').onclick=()=>changeLevel(1);$('restore').onclick=restoreGame;
+$('modalBtn').onclick=()=>{if($('status').textContent==='LEVEL COMPLETE'){level++;localStorage.removeItem(SAVE_KEY)}$('modal').classList.remove('show');start()};
 $('board').onclick=e=>{if(ended||selected<0)return;let el=e.target.closest('.cell');if(!el||drag)return;let p=+el.dataset.i,c=near(pieces[selected],p/8|0,p%8);if(c)place(selected,c.y,c.x);else say('এখানে কোনো বৈধ জায়গা নেই')};
 $('sound').onclick=()=>{sound=!sound;localStorage.ulpSound=sound?'1':'0';$('sound').textContent=sound?'♫ SOUND ON':'♫ SOUND OFF';if(sound)tone()};
 $('vibe').onclick=()=>{vibe=!vibe;localStorage.ulpVibe=vibe?'1':'0';$('vibe').textContent=vibe?'〰 VIBE ON':'〰 VIBE OFF';buzz()};
