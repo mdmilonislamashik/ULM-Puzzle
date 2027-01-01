@@ -17,7 +17,7 @@ import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
-    private static final String GAME_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final String GAME_URL = "https://appassets.androidplatform.net/index.html";
     private WebViewAssetLoader assetLoader;
     private WebView webView;
     private ProgressBar progress;
@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         });
 
         assetLoader = new WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
