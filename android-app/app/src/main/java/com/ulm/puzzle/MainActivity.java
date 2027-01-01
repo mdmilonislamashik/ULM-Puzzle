@@ -12,11 +12,13 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
-    private static final String GAME_URL = "https://ulm-puzzle.vercel.app/";
+    private static final String GAME_URL = "https://appassets.androidplatform.net/index.html";
+    private WebViewAssetLoader assetLoader;
     private WebView webView;
     private ProgressBar progress;
     private FrameLayout root;
@@ -55,6 +57,9 @@ public class MainActivity extends Activity {
             return insets;
         });
 
+        assetLoader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -70,9 +75,14 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(request.getUrl());
+                return local != null ? local : super.shouldInterceptRequest(view, request);
+            }
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String host = request.getUrl().getHost();
-                return host == null || !(host.equals("ulm-puzzle.vercel.app") || host.endsWith(".vercel.app"));
+                return host == null || !(host.equals("appassets.androidplatform.net") || host.equals("ulm-puzzle.vercel.app") || host.endsWith(".vercel.app"));
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
