@@ -10,7 +10,7 @@ self.addEventListener('fetch',event=>{
     event.respondWith(fetch(event.request).then(response=>{
       if(response.ok)caches.open(CACHE).then(cache=>cache.put('/',response.clone()));
       return response;
-    }).catch(()=>caches.match('/')||caches.match('/index.html')));
+    }).catch(async()=> (await caches.match('/')) || caches.match('/index.html')));
     return;
   }
   event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{
