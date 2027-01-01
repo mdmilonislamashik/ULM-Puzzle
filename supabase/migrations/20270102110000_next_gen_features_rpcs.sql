@@ -195,29 +195,44 @@ as $$
 declare v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_seed bigint;
 begin
  insert into public.daily_puzzles(puzzle_date,puzzle_seed,difficulty,reward_coins)
- values(v_day,('x'||substr(md5(v_day::text||'ULM-PUZZLE-DAILY'),1,15))::bit(60)::bigint,
+ values(v_day,(hashtextextended(v_day::text||'ULM-PUZZLE-DAILY',0) & 9223372036854775807),
    case when extract(day from v_day)::integer%3=0 then 'hard' when extract(day from v_day)::integer%3=1 then 'easy' else 'normal' end,25)
  on conflict(puzzle_date) do nothing;
  select puzzle_seed into v_seed from public.daily_puzzles where puzzle_date=v_day;
  return jsonb_build_object('date',v_day,'seed',v_seed,'reward_coins',25);
 end $$;
 
-create or replace function public.claim_daily_puzzle(p_score integer)
+create or replace function public.create_daily_match(p_display_name text default 'Player')
 returns jsonb language plpgsql security definer set search_path=''
-as $$
-declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_reward integer;
+as $
+declare v jsonb; v_match uuid; v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ perform public.get_daily_puzzle();
+ v:=public.create_match(p_display_name,2);v_match:=(v->>'match_id')::uuid;
+ update public.matches set match_type='daily',daily_puzzle_date=v_day where id=v_match;
+ return v||jsonb_build_object('match_type','daily','puzzle_date',v_day);
+end $;
+
+create or replace function public.claim_daily_puzzle(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $
+declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_score integer; v_reward integer:=25;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
- if p_score<0 or p_score>500 then raise exception 'Invalid score'; end if;
- perform public.get_daily_puzzle();
+ if not exists(select 1 from public.matches m join public.match_players p on p.match_id=m.id
+   where m.id=p_match_id and m.match_type='daily' and m.status='completed'
+   and m.daily_puzzle_date=v_day and p.user_id=v_user) then
+   raise exception 'A completed server-verified daily match is required';
+ end if;
+ select score into v_score from public.match_players where match_id=p_match_id and user_id=v_user;
  insert into public.daily_puzzle_completions(puzzle_date,user_id,score,reward_claimed)
- values(v_day,v_user,p_score,false) on conflict(puzzle_date,user_id) do nothing;
+ values(v_day,v_user,least(500,greatest(0,v_score)),true) on conflict(puzzle_date,user_id) do nothing;
  if not found then return jsonb_build_object('claimed',false,'already_completed',true); end if;
- update public.daily_puzzle_completions set reward_claimed=true where puzzle_date=v_day and user_id=v_user;
- insert into public.player_feature_wallet(user_id,coins) values(v_user,25)
- on conflict(user_id) do update set coins=player_feature_wallet.coins+25,updated_at=clock_timestamp();
- return jsonb_build_object('claimed',true,'coins',25);
-end $$;
+ insert into public.player_feature_wallet(user_id,coins) values(v_user,v_reward)
+ on conflict(user_id) do update set coins=player_feature_wallet.coins+v_reward,updated_at=clock_timestamp();
+ return jsonb_build_object('claimed',true,'coins',v_reward,'score',v_score);
+end $;
 
 create or replace function public.create_clan(p_tag text,p_name text,p_description text default '')
 returns jsonb language plpgsql security definer set search_path=''
@@ -472,7 +487,7 @@ for each row execute function public.ulp_capture_match_replay();
 -- Restrict direct table writes; all mutations go through the checked RPCs above.
 revoke all on function public.create_ranked_match(text),public.record_ranked_result(uuid),public.get_ranked_leaderboard(integer),
  public.save_player_cosmetics(text,text,text,text),public.save_game_settings(jsonb),public.claim_daily_login(),
- public.get_daily_puzzle(),public.claim_daily_puzzle(integer),public.create_clan(text,text,text),
+ public.get_daily_puzzle(),public.create_daily_match(text),public.claim_daily_puzzle(uuid),public.create_clan(text,text,text),
  public.invite_clan_member(uuid,uuid),public.respond_clan_invite(uuid,boolean),public.leave_clan(uuid),
  public.create_guild_mission(uuid,text,integer,integer,timestamptz),public.create_custom_room(text,text,text,integer),
  public.join_custom_room(text,text,text),public.create_private_tournament(text,integer,timestamptz,timestamptz,uuid),
@@ -482,7 +497,7 @@ revoke all on function public.create_ranked_match(text),public.record_ranked_res
  from public,anon;
 grant execute on function public.create_ranked_match(text),public.record_ranked_result(uuid),public.get_ranked_leaderboard(integer),
  public.save_player_cosmetics(text,text,text,text),public.save_game_settings(jsonb),public.claim_daily_login(),
- public.get_daily_puzzle(),public.claim_daily_puzzle(integer),public.create_clan(text,text,text),
+ public.get_daily_puzzle(),public.create_daily_match(text),public.claim_daily_puzzle(uuid),public.create_clan(text,text,text),
  public.invite_clan_member(uuid,uuid),public.respond_clan_invite(uuid,boolean),public.leave_clan(uuid),
  public.create_guild_mission(uuid,text,integer,integer,timestamptz),public.create_custom_room(text,text,text,integer),
  public.join_custom_room(text,text,text),public.create_private_tournament(text,integer,timestamptz,timestamptz,uuid),
@@ -490,3 +505,102 @@ grant execute on function public.create_ranked_match(text),public.record_ranked_
  public.join_match_spectator(uuid),public.leave_match_spectator(uuid),public.send_match_chat(uuid,text,text),
  public.mark_notifications_read(uuid),public.get_my_feature_wallet()
  to authenticated;
+
+-- Deterministic daily trays are derived from the server-issued seed, not client input.
+create or replace function private.start_match(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare
+ v_user_id uuid:=auth.uid(); v_match public.matches%rowtype; v_count integer; v_started timestamptz;
+ v_seed bigint; v_board record;
+begin
+ if v_user_id is null then raise exception 'Authentication required'; end if;
+ select * into v_match from public.matches where id=p_match_id for update;
+ if not found then raise exception 'Match not found'; end if;
+ if v_match.created_by<>v_user_id then raise exception 'Only the match host can start it'; end if;
+ if v_match.status<>'waiting' then raise exception 'Match is not waiting'; end if;
+ select count(*) into v_count from public.match_players where match_id=p_match_id;
+ if v_count<2 then raise exception 'At least two players are required'; end if;
+ if v_match.match_type='daily' then
+   select puzzle_seed into v_seed from public.daily_puzzles where puzzle_date=v_match.daily_puzzle_date;
+   if v_seed is null then raise exception 'Daily puzzle seed is missing'; end if;
+ end if;
+ v_started:=clock_timestamp();
+ update public.matches set status='running',started_at=v_started,ends_at=v_started+make_interval(secs=>duration_seconds) where id=p_match_id;
+ update public.match_players set player_status='playing' where match_id=p_match_id;
+ for v_board in select pb.id,pb.match_player_id from public.player_boards pb join public.match_players mp on mp.id=pb.match_player_id where mp.match_id=p_match_id loop
+  if v_match.match_type='daily' then
+   update public.player_boards set tray_state=(select jsonb_agg(s.shape) from (select shape from private.puzzle_shapes order by md5(shape::text||v_seed::text) limit 3) s),turn_index=0,updated_at=v_started where id=v_board.id;
+  else
+   update public.player_boards set tray_state=(select jsonb_agg(s.shape) from (select shape from private.puzzle_shapes order by random() limit 3) s),turn_index=0,updated_at=v_started where id=v_board.id;
+  end if;
+ end loop;
+ return jsonb_build_object('match_id',p_match_id,'status','running','started_at',v_started,'ends_at',v_started+make_interval(secs=>v_match.duration_seconds),'match_type',v_match.match_type);
+end $$;
+create or replace function public.join_match(p_match_id uuid,p_display_name text default 'Player')
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+ if exists(select 1 from public.matches where id=p_match_id and private_tournament_id is not null)
+   and not exists(select 1 from public.private_tournament_entries where tournament_id=(select private_tournament_id from public.matches where id=p_match_id) and user_id=auth.uid()) then
+   raise exception 'Tournament entry required to join this match';
+ end if;
+ return private.join_match(p_match_id,p_display_name);
+end $$;
+
+-- Ranked results are applied once when a verified ranked match is completed.
+create or replace function public.ulp_apply_ranked_result()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+ if new.status='completed' and old.status<>'completed' and new.match_type='ranked' then
+   perform public.record_ranked_result(new.id);
+ end if;
+ return new;
+end $$;
+drop trigger if exists ulp_ranked_result_after_match on public.matches;
+create trigger ulp_ranked_result_after_match after update of status on public.matches for each row execute function public.ulp_apply_ranked_result();
+
+-- Private tournament match results come only from the verified match_players scores.
+create or replace function public.ulp_apply_private_tournament_result()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v record;
+begin
+ if new.status<>'completed' or old.status='completed' or new.private_tournament_id is null then return new; end if;
+ for v in select mp.user_id,mp.score from public.match_players mp
+   join public.private_tournament_entries e on e.tournament_id=new.private_tournament_id and e.user_id=mp.user_id
+   where mp.match_id=new.id
+ loop
+   update public.private_tournament_entries set score=greatest(score,v.score)
+    where tournament_id=new.private_tournament_id and user_id=v.user_id;
+ end loop;
+ return new;
+end $$;
+drop trigger if exists ulp_private_tournament_result_after_match on public.matches;
+create trigger ulp_private_tournament_result_after_match after update of status on public.matches for each row execute function public.ulp_apply_private_tournament_result();
+
+-- Keep room lifecycle synchronized with its linked match.
+create or replace function public.ulp_sync_custom_room_status()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+ if new.status='running' then update public.custom_game_rooms set status='running' where match_id=new.id and status='open'; end if;
+ if new.status='completed' then update public.custom_game_rooms set status='finished' where match_id=new.id; end if;
+ return new;
+end $$;
+drop trigger if exists ulp_sync_custom_room_after_match on public.matches;
+create trigger ulp_sync_custom_room_after_match after update of status on public.matches for each row execute function public.ulp_sync_custom_room_status();
+
+-- Enable change streams for chat and notifications when the default publication is present.
+do $$ begin
+ alter publication supabase_realtime add table public.match_chat_messages;
+exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
+do $$ begin
+ alter publication supabase_realtime add table public.player_notifications;
+exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
+
+revoke all on function public.ulp_current_ranked_season(),public.ulp_apply_ranked_result(),public.ulp_apply_private_tournament_result(),public.ulp_sync_custom_room_status(),public.ulp_apply_guild_mission_progress(),public.ulp_capture_match_replay() from public,anon,authenticated;
+revoke all on function private.start_match(uuid) from public,anon,authenticated;
+grant execute on function private.start_match(uuid) to authenticated;
+grant execute on function public.create_daily_match(text),public.claim_daily_puzzle(uuid) to authenticated;
