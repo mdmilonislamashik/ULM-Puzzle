@@ -1,0 +1,28 @@
+name: Validate Coin Shop UI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'features.js'
+      - '.github/workflows/validate-coin-shop.yml'
+  push:
+    branches:
+      - fix/coin-shop-inventory-apply
+    paths:
+      - 'features.js'
+      - '.github/workflows/validate-coin-shop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate feature UI JavaScript
+        run: node --check features.js
