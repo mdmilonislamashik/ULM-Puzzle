@@ -734,7 +734,7 @@ grant execute on function public.claim_guild_mission_reward(uuid),public.get_my_
 -- Spectators may read live match state, but still cannot submit moves or affect the game.
 drop policy if exists spectator_read_matches on public.matches;
 create policy spectator_read_matches on public.matches for select to authenticated using(
- public.is_match_participant(id) or exists(select 1 from public.match_spectators s where s.match_id=matches.id and s.user_id=(select auth.uid()))
+ private.is_match_participant(id) or exists(select 1 from public.match_spectators s where s.match_id=matches.id and s.user_id=(select auth.uid()))
 );
 drop policy if exists spectator_read_match_players on public.match_players;
 create policy spectator_read_match_players on public.match_players for select to authenticated using(
