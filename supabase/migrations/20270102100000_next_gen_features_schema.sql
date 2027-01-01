@@ -226,7 +226,7 @@ create policy room_members_leave on public.custom_room_members for delete to aut
 
 create or replace function public.ulp_is_private_tournament_member(p_tournament_id uuid)
 returns boolean language sql stable security definer set search_path=''
-as $ select exists(select 1 from public.private_tournament_entries e where e.tournament_id=p_tournament_id and e.user_id=auth.uid()) or exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $;
+as $$ select exists(select 1 from public.private_tournament_entries e where e.tournament_id=p_tournament_id and e.user_id=auth.uid()) or exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $$;
 create or replace function public.ulp_is_private_tournament_owner(p_tournament_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $ select exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $;
@@ -260,12 +260,12 @@ revoke insert,update,delete on public.player_ranked_stats,public.player_statisti
 -- Automatically add a clan creator as its owner; clients cannot assign owner membership.
 create or replace function public.ulp_add_clan_owner()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 begin
  insert into public.clan_members(clan_id,user_id,role) values(new.id,new.owner_id,'owner')
  on conflict(clan_id,user_id) do nothing;
  return new;
-end $;
+end $$;
 drop trigger if exists ulp_clan_owner_membership on public.clans;
 create trigger ulp_clan_owner_membership after insert on public.clans
 for each row execute function public.ulp_add_clan_owner();
