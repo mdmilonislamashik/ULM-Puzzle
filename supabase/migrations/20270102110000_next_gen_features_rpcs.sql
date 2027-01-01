@@ -730,3 +730,47 @@ revoke all on function public.claim_guild_mission_reward(uuid),public.get_my_cla
 grant execute on function public.claim_guild_mission_reward(uuid),public.get_my_clan(),public.get_my_notifications(integer),
  public.get_my_game_settings(),public.get_my_cosmetics(),public.get_private_tournament_leaderboard(uuid),
  public.get_match_replay(uuid),public.get_ranked_profile(),public.get_match_chat(uuid,bigint) to authenticated;
+
+-- Spectators may read live match state, but still cannot submit moves or affect the game.
+drop policy if exists spectator_read_matches on public.matches;
+create policy spectator_read_matches on public.matches for select to authenticated using(
+ public.is_match_participant(id) or exists(select 1 from public.match_spectators s where s.match_id=matches.id and s.user_id=(select auth.uid()))
+);
+drop policy if exists spectator_read_match_players on public.match_players;
+create policy spectator_read_match_players on public.match_players for select to authenticated using(
+ private.is_match_participant(match_id) or exists(select 1 from public.match_spectators s where s.match_id=match_players.match_id and s.user_id=(select auth.uid()))
+);
+drop policy if exists spectator_read_boards on public.player_boards;
+create policy spectator_read_boards on public.player_boards for select to authenticated using(
+ exists(select 1 from public.match_players p where p.id=player_boards.match_player_id and p.user_id=(select auth.uid()))
+ or exists(select 1 from public.match_spectators s where s.match_id=player_boards.match_id and s.user_id=(select auth.uid()))
+);
+drop policy if exists spectator_read_moves on public.match_moves;
+create policy spectator_read_moves on public.match_moves for select to authenticated using(
+ exists(select 1 from public.match_players p where p.id=match_moves.match_player_id and p.user_id=(select auth.uid()))
+ or exists(select 1 from public.match_spectators s where s.match_id=match_moves.match_id and s.user_id=(select auth.uid()))
+);
+-- The leaderboard/profile RPCs initialize the current season, so they are intentionally VOLATILE.
+create or replace function public.get_ranked_leaderboard(p_limit integer default 50)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid;
+begin
+ v_season:=public.ulp_current_ranked_season();
+ return (select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from (
+  select s.user_id,coalesce(p.display_name,'Player') display_name,coalesce(p.avatar_emoji,'🧩') avatar_emoji,
+         s.rating,s.tier,s.matches_played,s.wins
+  from public.player_ranked_stats s left join public.player_profiles p on p.user_id=s.user_id
+  where s.season_id=v_season
+  order by s.rating desc,s.wins desc,s.updated_at asc limit greatest(1,least(p_limit,100))
+ ) x);
+end $$;
+create or replace function public.get_ranked_profile()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid; v jsonb;
+begin
+ v_season:=public.ulp_current_ranked_season();
+ select to_jsonb(s) into v from public.player_ranked_stats s where s.season_id=v_season and s.user_id=auth.uid();
+ return jsonb_build_object('season_id',v_season,'stats',coalesce(v,'{}'::jsonb));
+end $$;
