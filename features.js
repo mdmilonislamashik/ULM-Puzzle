@@ -49,7 +49,7 @@ async function refreshProfileAccount(){
  const [account,player]=await Promise.all([c.ready(),c.playerTag?c.playerTag():Promise.resolve({error:'Player ID service unavailable'})]);
  if(!document.getElementById('profileAccountStatus'))return;
  const u=account?.user;
- if(u){const linked=!!(u.email&&!u.is_anonymous);status.textContent=(linked?'EMAIL ACCOUNT':'GUEST ACCOUNT')+' · '+(u.email||'Guest player')+(u.email_confirmed_at?' · VERIFIED':'');status.dataset.accountType=linked?'email':'guest'}
+ if(u){const linked=!!(u.email&&!u.is_anonymous);status.textContent=(linked?'EMAIL ACCOUNT':'GUEST ACCOUNT')+' · '+(u.email||'Guest player')+(u.email_confirmed_at?' · VERIFIED':'');status.dataset.accountType=linked?'email':'guest';const create=$('createAccount');if(create&&linked){create.disabled=true;create.textContent='ACCOUNT ALREADY SECURED ✓';const emailInput=$('accountEmail'),passwordInput=$('accountPassword'),confirmInput=$('accountPasswordConfirm');if(emailInput)emailInput.disabled=true;if(passwordInput)passwordInput.disabled=true;if(confirmInput)confirmInput.disabled=true}}
  else status.textContent=account?.error||'Account unavailable · connect to internet';
  const d=player?.data||{};const playerTag=d.player_tag||d.playerTag||d.tag||(Array.isArray(d)?d[0]?.player_tag:null);
  if(tag)tag.textContent=playerTag||player?.error||'Not available';
