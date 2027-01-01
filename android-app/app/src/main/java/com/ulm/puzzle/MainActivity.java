@@ -17,8 +17,8 @@ import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
-    // APK v10.9 local asset routing: root-relative HTML paths resolve under AssetsPathHandler.
-    private static final String GAME_URL = "https://appassets.androidplatform.net/index.html";
+    // APK v10.13 loads the exact latest production deployment requested by the user.
+    private static final String GAME_URL = "https://ulm-puzzle-jqdpptbqy-mdmilonashiks-projects.vercel.app/";
     private WebViewAssetLoader assetLoader;
     private WebView webView;
     private ProgressBar progress;
