@@ -129,6 +129,7 @@ begin
  update public.matches set status='completed',completed_at=clock_timestamp(),winner_player_id=pid1 where id=mid;
  if not exists(select 1 from public.clan_battles where id=battle_id and challenger_score>0 and opponent_score>0) then raise exception 'Clan battle scoring failed'; end if;
  if jsonb_array_length(public.get_my_clan_battles())<1 then raise exception 'Clan battle list failed'; end if;
+ perform set_config('request.jwt.claim.sub',u3::text,false);
  if jsonb_array_length(public.get_my_notifications(20))<1 then raise exception 'Cloud notifications failed'; end if;
  perform public.mark_notifications_read(null);
  raise notice 'Next Gen RPC smoke tests passed.';
