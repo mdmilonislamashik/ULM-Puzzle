@@ -826,3 +826,206 @@ $$;
 revoke all on function public.ulp_update_verified_player_stats() from public,anon,authenticated;
 revoke all on function public.get_global_player_statistics(integer) from public,anon;
 grant execute on function public.get_global_player_statistics(integer) to authenticated;
+
+-- Clan-vs-clan battles only count completed matches containing players from both clans.
+create table if not exists public.clan_battles(
+ id uuid primary key default gen_random_uuid(),
+ challenger_clan_id uuid not null references public.clans(id) on delete cascade,
+ opponent_clan_id uuid not null references public.clans(id) on delete cascade,
+ created_by uuid not null references auth.users(id),
+ status text not null default 'pending' check(status in ('pending','active','completed','rejected','cancelled')),
+ challenger_score bigint not null default 0 check(challenger_score>=0),
+ opponent_score bigint not null default 0 check(opponent_score>=0),
+ starts_at timestamptz not null default now(),
+ ends_at timestamptz not null,
+ created_at timestamptz not null default now(),
+ check(challenger_clan_id<>opponent_clan_id),
+ check(ends_at>starts_at)
+);
+create table if not exists public.clan_battle_contributions(
+ battle_id uuid not null references public.clan_battles(id) on delete cascade,
+ match_id uuid not null references public.matches(id) on delete cascade,
+ clan_id uuid not null references public.clans(id) on delete cascade,
+ points integer not null check(points>0),
+ created_at timestamptz not null default now(),
+ primary key(battle_id,match_id,clan_id)
+);
+create table if not exists public.player_free_season_progress(
+ season_id uuid not null references public.ranked_seasons(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ xp integer not null default 0 check(xp>=0),
+ claimed_tiers integer[] not null default '{}',
+ updated_at timestamptz not null default now(),
+ primary key(season_id,user_id)
+);
+create table if not exists public.player_trophies(
+ user_id uuid not null references auth.users(id) on delete cascade,
+ trophy_key text not null,
+ unlocked_at timestamptz not null default now(),
+ primary key(user_id,trophy_key)
+);
+alter table public.clan_battles enable row level security;
+alter table public.clan_battle_contributions enable row level security;
+alter table public.player_free_season_progress enable row level security;
+alter table public.player_trophies enable row level security;
+drop policy if exists clan_battles_member_read on public.clan_battles;
+create policy clan_battles_member_read on public.clan_battles for select to authenticated using(
+ exists(select 1 from public.clan_members cm where cm.clan_id=challenger_clan_id and cm.user_id=(select auth.uid()))
+ or exists(select 1 from public.clan_members cm where cm.clan_id=opponent_clan_id and cm.user_id=(select auth.uid()))
+);
+drop policy if exists clan_battle_contrib_member_read on public.clan_battle_contributions;
+create policy clan_battle_contrib_member_read on public.clan_battle_contributions for select to authenticated using(
+ exists(select 1 from public.clan_members cm where cm.clan_id=clan_battle_contributions.clan_id and cm.user_id=(select auth.uid()))
+);
+drop policy if exists free_pass_self_read on public.player_free_season_progress;
+create policy free_pass_self_read on public.player_free_season_progress for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists trophies_self_read on public.player_trophies;
+create policy trophies_self_read on public.player_trophies for select to authenticated using(user_id=(select auth.uid()));
+revoke insert,update,delete on public.clan_battles,public.clan_battle_contributions,public.player_free_season_progress,public.player_trophies from anon,authenticated;
+
+create or replace function public.create_clan_battle(p_challenger uuid,p_opponent uuid,p_ends_at timestamptz)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_id uuid;
+begin
+ if p_challenger=p_opponent or p_ends_at<=clock_timestamp() or p_ends_at>clock_timestamp()+interval '14 days' then raise exception 'Invalid clan battle'; end if;
+ if not exists(select 1 from public.clan_members where clan_id=p_challenger and user_id=auth.uid() and role in ('owner','officer')) then raise exception 'Challenger officer access required'; end if;
+ if not exists(select 1 from public.clans where id=p_opponent) then raise exception 'Opponent clan not found'; end if;
+ insert into public.clan_battles(challenger_clan_id,opponent_clan_id,created_by,ends_at)
+ values(p_challenger,p_opponent,auth.uid(),p_ends_at) returning id into v_id;
+ insert into public.player_notifications(user_id,kind,title,body,payload)
+ select cm.user_id,'tournament','Clan battle challenge','Your clan has a new battle challenge',jsonb_build_object('battle_id',v_id)
+ from public.clan_members cm where cm.clan_id=p_opponent and cm.role in ('owner','officer');
+ return jsonb_build_object('battle_id',v_id,'status','pending');
+end $$;
+
+create or replace function public.respond_clan_battle(p_battle_id uuid,p_accept boolean)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v public.clan_battles%rowtype;
+begin
+ select * into v from public.clan_battles where id=p_battle_id for update;
+ if not found or v.status<>'pending' then raise exception 'Battle challenge not found'; end if;
+ if not exists(select 1 from public.clan_members where clan_id=v.opponent_clan_id and user_id=auth.uid() and role in ('owner','officer')) then raise exception 'Opponent clan officer access required'; end if;
+ update public.clan_battles set status=case when p_accept then 'active' else 'rejected' end,starts_at=clock_timestamp() where id=p_battle_id;
+ return jsonb_build_object('status',case when p_accept then 'active' else 'rejected' end);
+end $$;
+
+create or replace function public.get_my_clan_battles()
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc),'[]'::jsonb) from (
+  select b.*,a.name challenger_name,o.name opponent_name
+  from public.clan_battles b
+  join public.clan_members cm on cm.clan_id in (b.challenger_clan_id,b.opponent_clan_id) and cm.user_id=auth.uid()
+  join public.clans a on a.id=b.challenger_clan_id join public.clans o on o.id=b.opponent_clan_id
+  group by b.id,a.name,o.name
+ ) x
+$$;
+
+create or replace function public.ulp_apply_clan_battle_progress()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare b record; c record; v_points integer;
+begin
+ if new.status<>'completed' or old.status='completed' then return new; end if;
+ for b in select * from public.clan_battles where status='active' and ends_at>clock_timestamp() loop
+  select cm.clan_id,coalesce(sum(mp.score),0)::integer points into c
+   from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id
+   where mp.match_id=new.id and cm.clan_id in (b.challenger_clan_id,b.opponent_clan_id)
+   group by cm.clan_id;
+  if found then
+   -- Each side is recorded independently, and only if both clans played in this verified match.
+   if exists(select 1 from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id where mp.match_id=new.id and cm.clan_id=b.challenger_clan_id)
+   and exists(select 1 from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id where mp.match_id=new.id and cm.clan_id=b.opponent_clan_id) then
+    for c in select cm.clan_id,coalesce(sum(mp.score),0)::integer points
+      from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id
+      where mp.match_id=new.id and cm.clan_id in (b.challenger_clan_id,b.opponent_clan_id)
+      group by cm.clan_id loop
+      if c.points>0 then
+       insert into public.clan_battle_contributions(battle_id,match_id,clan_id,points) values(b.id,new.id,c.clan_id,c.points) on conflict do nothing;
+       if found then
+        if c.clan_id=b.challenger_clan_id then update public.clan_battles set challenger_score=challenger_score+c.points where id=b.id;
+        else update public.clan_battles set opponent_score=opponent_score+c.points where id=b.id; end if;
+       end if;
+      end if;
+    end loop;
+   end if;
+  end if;
+ end loop;
+ update public.clan_battles set status='completed' where status='active' and ends_at<=clock_timestamp();
+ return new;
+end $$;
+drop trigger if exists ulp_clan_battle_progress_after_match on public.matches;
+create trigger ulp_clan_battle_progress_after_match after update of status on public.matches for each row execute function public.ulp_apply_clan_battle_progress();
+
+create or replace function public.ulp_update_free_season_progress()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid; v record; v_xp integer;
+begin
+ if new.status<>'completed' or old.status='completed' then return new; end if;
+ v_season:=public.ulp_current_ranked_season();
+ for v in select user_id,score,lines_cleared from public.match_players where match_id=new.id loop
+  v_xp:=greatest(10,least(1000,v.score+v.lines_cleared*5));
+  insert into public.player_free_season_progress(season_id,user_id,xp)
+  values(v_season,v.user_id,v_xp)
+  on conflict(season_id,user_id) do update set xp=player_free_season_progress.xp+excluded.xp,updated_at=clock_timestamp();
+ end loop;
+ return new;
+end $$;
+drop trigger if exists ulp_free_pass_progress_after_match on public.matches;
+create trigger ulp_free_pass_progress_after_match after update of status on public.matches for each row execute function public.ulp_update_free_season_progress();
+
+create or replace function public.get_free_season_progress()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid; v jsonb;
+begin
+ v_season:=public.ulp_current_ranked_season();
+ select to_jsonb(p) into v from public.player_free_season_progress p where p.season_id=v_season and p.user_id=auth.uid();
+ return jsonb_build_object('season_id',v_season,'progress',coalesce(v,'{}'::jsonb));
+end $$;
+
+create or replace function public.claim_free_season_reward(p_tier integer)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid; v_xp integer; v_claimed integer[]; v_reward integer;
+begin
+ if p_tier not between 1 and 10 then raise exception 'Invalid free season tier'; end if;
+ v_season:=public.ulp_current_ranked_season();
+ select xp,claimed_tiers into v_xp,v_claimed from public.player_free_season_progress where season_id=v_season and user_id=auth.uid() for update;
+ if not found or v_xp<p_tier*100 then raise exception 'More verified XP is required'; end if;
+ if p_tier=any(v_claimed) then return jsonb_build_object('claimed',false,'already_claimed',true); end if;
+ update public.player_free_season_progress set claimed_tiers=array_append(claimed_tiers,p_tier),updated_at=clock_timestamp() where season_id=v_season and user_id=auth.uid();
+ v_reward:=p_tier*25;
+ insert into public.player_feature_wallet(user_id,coins) values(auth.uid(),v_reward)
+ on conflict(user_id) do update set coins=player_feature_wallet.coins+v_reward,updated_at=clock_timestamp();
+ return jsonb_build_object('claimed',true,'tier',p_tier,'coins',v_reward);
+end $$;
+
+create or replace function public.get_my_trophies()
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(to_jsonb(t) order by unlocked_at),'[]'::jsonb) from public.player_trophies t where user_id=auth.uid()
+$$;
+create or replace function public.ulp_award_verified_trophies()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+ if new.verified_matches>=1 then insert into public.player_trophies(user_id,trophy_key) values(new.user_id,'first_match') on conflict do nothing; end if;
+ if new.verified_wins>=10 then insert into public.player_trophies(user_id,trophy_key) values(new.user_id,'ten_wins') on conflict do nothing; end if;
+ if new.total_lines>=50 then insert into public.player_trophies(user_id,trophy_key) values(new.user_id,'fifty_lines') on conflict do nothing; end if;
+ if new.best_verified_score>=400 then insert into public.player_trophies(user_id,trophy_key) values(new.user_id,'score_400') on conflict do nothing; end if;
+ return new;
+end $$;
+drop trigger if exists ulp_award_trophies_after_stats on public.player_statistics;
+create trigger ulp_award_trophies_after_stats after insert or update on public.player_statistics for each row execute function public.ulp_award_verified_trophies();
+
+revoke all on function public.create_clan_battle(uuid,uuid,timestamptz),public.respond_clan_battle(uuid,boolean),
+ public.get_my_clan_battles(),public.get_free_season_progress(),public.claim_free_season_reward(integer),public.get_my_trophies(),
+ public.ulp_apply_clan_battle_progress(),public.ulp_update_free_season_progress(),public.ulp_award_verified_trophies()
+ from public,anon;
+grant execute on function public.create_clan_battle(uuid,uuid,timestamptz),public.respond_clan_battle(uuid,boolean),
+ public.get_my_clan_battles(),public.get_free_season_progress(),public.claim_free_season_reward(integer),public.get_my_trophies()
+ to authenticated;
