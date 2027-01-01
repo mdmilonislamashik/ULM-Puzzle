@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ulm.puzzle'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.ulm.puzzle'
+        minSdk 23
+        targetSdk 35
+        versionCode 19
+        versionName '10.9' // APK v10.9 Android local asset root mapping fix
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
