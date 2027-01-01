@@ -10,8 +10,8 @@ android {
         applicationId 'com.ulm.puzzle'
         minSdk 23
         targetSdk 35
-        versionCode 16
-        versionName '10.6' // APK v10.6 offline/online bundle
+        versionCode 17
+        versionName '10.7' // APK v10.7 ULM Puzzle Online menu/profile/home
     }
 
     compileOptions {
