@@ -178,27 +178,17 @@ drop policy if exists clans_directory_read on public.clans;
 create policy clans_directory_read on public.clans for select to authenticated using(true);
 drop policy if exists ranked_stats_read on public.player_ranked_stats;
 create policy ranked_stats_read on public.player_ranked_stats for select to authenticated using(true);
-drop policy if exists ranked_stats_insert_self on public.player_ranked_stats;
-create policy ranked_stats_insert_self on public.player_ranked_stats for insert to authenticated with check(user_id=(select auth.uid()));
-drop policy if exists ranked_stats_update_self on public.player_ranked_stats;
-create policy ranked_stats_update_self on public.player_ranked_stats for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 
 drop policy if exists cosmetics_self on public.player_cosmetics;
 create policy cosmetics_self on public.player_cosmetics for all to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 drop policy if exists daily_completion_self on public.daily_puzzle_completions;
 create policy daily_completion_self on public.daily_puzzle_completions for select to authenticated using(user_id=(select auth.uid()));
-drop policy if exists daily_completion_insert_self on public.daily_puzzle_completions;
-create policy daily_completion_insert_self on public.daily_puzzle_completions for insert to authenticated with check(user_id=(select auth.uid()));
 drop policy if exists notifications_self on public.player_notifications;
 create policy notifications_self on public.player_notifications for select to authenticated using(user_id=(select auth.uid()));
 drop policy if exists notifications_update_self on public.player_notifications;
 create policy notifications_update_self on public.player_notifications for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 drop policy if exists statistics_read on public.player_statistics;
 create policy statistics_read on public.player_statistics for select to authenticated using(true);
-drop policy if exists statistics_insert_self on public.player_statistics;
-create policy statistics_insert_self on public.player_statistics for insert to authenticated with check(user_id=(select auth.uid()));
-drop policy if exists statistics_update_self on public.player_statistics;
-create policy statistics_update_self on public.player_statistics for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 
 drop policy if exists clan_members_read on public.clan_members;
 create policy clan_members_read on public.clan_members for select to authenticated using(true);
@@ -207,13 +197,13 @@ create policy clan_owner_create on public.clans for insert to authenticated with
 drop policy if exists clan_owner_update on public.clans;
 create policy clan_owner_update on public.clans for update to authenticated using(owner_id=(select auth.uid())) with check(owner_id=(select auth.uid()));
 drop policy if exists clan_self_join on public.clan_members;
-create policy clan_self_join on public.clan_members for insert to authenticated with check(user_id=(select auth.uid()) and role='member');
+create policy clan_self_join on public.clan_members for insert to authenticated with check(user_id=(select auth.uid()) and role='member' and exists(select 1 from public.clan_invites i where i.clan_id=clan_members.clan_id and i.invitee_id=(select auth.uid()) and i.status='accepted'));
 drop policy if exists clan_self_leave on public.clan_members;
 create policy clan_self_leave on public.clan_members for delete to authenticated using(user_id=(select auth.uid()) and role<>'owner');
 drop policy if exists clan_invites_read on public.clan_invites;
 create policy clan_invites_read on public.clan_invites for select to authenticated using(inviter_id=(select auth.uid()) or invitee_id=(select auth.uid()));
 drop policy if exists clan_invites_create on public.clan_invites;
-create policy clan_invites_create on public.clan_invites for insert to authenticated with check(inviter_id=(select auth.uid()) and exists(select 1 from public.clan_members m where m.clan_id=clan_invites.clan_id and m.user_id=(select auth.uid())));
+create policy clan_invites_create on public.clan_invites for insert to authenticated with check(inviter_id=(select auth.uid()) and exists(select 1 from public.clan_members m where m.clan_id=clan_invites.clan_id and m.user_id=(select auth.uid()) and m.role in ('owner','officer')));
 drop policy if exists guild_missions_read on public.guild_missions;
 create policy guild_missions_read on public.guild_missions for select to authenticated using(exists(select 1 from public.clan_members m where m.clan_id=guild_missions.clan_id and m.user_id=(select auth.uid())));
 drop policy if exists guild_missions_create on public.guild_missions;
@@ -242,8 +232,6 @@ drop policy if exists private_entries_read on public.private_tournament_entries;
 create policy private_entries_read on public.private_tournament_entries for select to authenticated using(exists(select 1 from public.private_tournaments t where t.id=tournament_id and (t.owner_id=(select auth.uid()) or exists(select 1 from public.private_tournament_entries me where me.tournament_id=t.id and me.user_id=(select auth.uid())))));
 drop policy if exists private_entries_join on public.private_tournament_entries;
 create policy private_entries_join on public.private_tournament_entries for insert to authenticated with check(user_id=(select auth.uid()));
-drop policy if exists private_entries_self_update on public.private_tournament_entries;
-create policy private_entries_self_update on public.private_tournament_entries for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 
 drop policy if exists spectators_read on public.match_spectators;
 create policy spectators_read on public.match_spectators for select to authenticated using(user_id=(select auth.uid()) or exists(select 1 from public.match_players p where p.match_id=match_spectators.match_id and p.user_id=(select auth.uid())));
@@ -257,6 +245,22 @@ drop policy if exists match_chat_insert on public.match_chat_messages;
 create policy match_chat_insert on public.match_chat_messages for insert to authenticated with check(user_id=(select auth.uid()) and exists(select 1 from public.match_players p where p.match_id=match_chat_messages.match_id and p.user_id=(select auth.uid())));
 drop policy if exists replay_participant_read on public.match_replays;
 create policy replay_participant_read on public.match_replays for select to authenticated using(exists(select 1 from public.match_players p where p.match_id=match_replays.match_id and p.user_id=(select auth.uid())) or exists(select 1 from public.match_spectators s where s.match_id=match_replays.match_id and s.user_id=(select auth.uid())));
+
+-- Ranked ratings, verified statistics, puzzle completion rewards, tournament scores and replay payloads are server-owned.
+revoke insert,update,delete on public.player_ranked_stats,public.player_statistics,public.daily_puzzle_completions,public.private_tournament_entries from anon,authenticated;
+
+-- Automatically add a clan creator as its owner; clients cannot assign owner membership.
+create or replace function public.ulp_add_clan_owner()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+ insert into public.clan_members(clan_id,user_id,role) values(new.id,new.owner_id,'owner')
+ on conflict(clan_id,user_id) do nothing;
+ return new;
+end $;
+drop trigger if exists ulp_clan_owner_membership on public.clans;
+create trigger ulp_clan_owner_membership after insert on public.clans
+for each row execute function public.ulp_add_clan_owner();
 
 -- No client may forge a replay, season definition, daily puzzle seed, or server-issued notification.
 revoke insert,update,delete on public.ranked_seasons,public.daily_puzzles from anon,authenticated;
