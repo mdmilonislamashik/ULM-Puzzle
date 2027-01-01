@@ -10,8 +10,8 @@ android {
         applicationId 'com.ulm.puzzle'
         minSdk 23
         targetSdk 35
-        versionCode 18
-        versionName '10.8' // APK v10.8 latest Production assets and cache refresh
+        versionCode 19
+        versionName '10.9' // APK v10.9 Android local asset root mapping fix
     }
 
     compileOptions {
