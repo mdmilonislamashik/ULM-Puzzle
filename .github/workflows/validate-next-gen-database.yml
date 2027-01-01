@@ -39,13 +39,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-rpc-smoke.sql
-      - name: Verify required secure RPCs and triggers
+      - name: Assert RPCs, RLS and helper privileges
         env:
           PGPASSWORD: postgres
-        run: |
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select to_regprocedure('public.create_ranked_match(text)'), to_regprocedure('public.create_clan(text,text,text)'), to_regprocedure('public.create_custom_room(text,text,text,integer)'), to_regprocedure('public.send_match_chat(uuid,text,text)'), to_regprocedure('public.claim_daily_login()'), to_regprocedure('public.get_match_replay(uuid)')"
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select count(*) >= 5 from pg_trigger where not tgisinternal and tgname like 'ulp_%'"
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select not has_function_privilege('anon','public.ulp_is_private_tournament_member(uuid)','execute') and has_function_privilege('authenticated','public.ulp_is_private_tournament_member(uuid)','execute')"
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select count(*)=1 from pg_policies where schemaname='public' and tablename='matches' and cmd='SELECT' and policyname='participants can read their matches'"
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select not has_function_privilege('anon','public.ulp_add_clan_owner()','execute') and not has_function_privilege('anon','public.ulp_is_clan_member(uuid)','execute') and has_function_privilege('authenticated','public.ulp_is_clan_member(uuid)','execute')"
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select count(*)=4 from (select tablename from pg_policies where schemaname='public' and tablename in ('matches','match_players','player_boards','match_moves') and cmd='SELECT' group by tablename having count(*)=1) q"
+        run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-ci-assertions.sql
