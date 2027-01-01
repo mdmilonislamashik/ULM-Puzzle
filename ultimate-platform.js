@@ -55,6 +55,6 @@ window.addEventListener('ulp:move',e=>{let d=e.detail||{};lastMovePlatformSnapsh
 window.addEventListener('ulp:win',()=>{s.xp+=50;save();cloudSnapshot()});
 window.addEventListener('ulp:adventure-win',e=>{const d=e.detail||{},n=Number(d.stage);if(!Number.isInteger(n)||n!==s.completed.length+1||s.completed.includes(n))return;s.completed.push(n);s.stageScores={...(s.stageScores||{}),[n]:{score:Number(d.score)||0,timeLeft:Number(d.timeLeft)||0,completedAt:new Date().toISOString()}};s.world=Math.min(4,Math.floor(s.completed.length/12)+1);s.stage=Math.min(12,(s.completed.length%12)+1);s.xp+=Number(d.xpReward)||0;const fd=window.ulpFeatureData;if(fd){fd.coins=(Number(fd.coins)||0)+(Number(d.coinReward)||0);localStorage.setItem('ulpFeaturePackV1',JSON.stringify(fd))}save();cloudSnapshot();if(root.classList.contains('show'))render('world')});
 window.addEventListener('ulp:adventure-lose',()=>{if(root.classList.contains('show'))render('world')});
-window.addEventListener('ulp:undo',()=>{if(!lastMovePlatformSnapshot)return;s=lastMovePlatformSnapshot;lastMovePlatformSnapshot=null;save();if(root.classList.contains('show'))render(current)});
+window.addEventListener('ulp:undo',()=>{if(!lastMovePlatformSnapshot)return;s=lastMovePlatformSnapshot;lastMovePlatformSnapshot=null;save();cloudSnapshot();if(root.classList.contains('show'))render(current)});
 window.ulpUltimate={open,close,getState:()=>({...s})};save();
 })();
