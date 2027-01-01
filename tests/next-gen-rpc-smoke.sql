@@ -107,6 +107,15 @@ begin
  wallet:=public.claim_daily_login();
  if (wallet->>'claimed')::boolean is not true then raise exception 'Daily login claim failed'; end if;
  if (public.get_my_feature_wallet()->>'coins')::bigint<10 then raise exception 'Wallet reward missing'; end if;
+ if jsonb_array_length(public.get_daily_login_calendar())<>30 then raise exception '30-day login calendar failed'; end if;
+ perform set_config('request.jwt.claim.sub',u4::text,false);
+ insert into public.player_feature_wallet(user_id,coins,login_streak,last_login_date)
+ values(u4,0,30,(clock_timestamp() at time zone 'Asia/Dhaka')::date-1)
+ on conflict(user_id) do update set login_streak=30,last_login_date=(clock_timestamp() at time zone 'Asia/Dhaka')::date-1;
+ wallet:=public.claim_daily_login();
+ if (wallet->>'streak')::integer<>1 then raise exception '30-day login cycle did not reset'; end if;
+ if jsonb_array_length(public.get_daily_login_calendar())<>30 then raise exception 'User login calendar missing'; end if;
+
 
  -- Clan battle requires verified match participation by both rival clans.
  perform set_config('request.jwt.claim.sub',u3::text,false);
