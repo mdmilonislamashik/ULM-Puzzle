@@ -207,9 +207,6 @@ returns jsonb language sql security definer set search_path='' as $$ select priv
 revoke all on function private.join_matchmaking(text),private.leave_matchmaking(),private.get_matchmaking_status(),
  private.get_my_player_tag(),private.search_players(text),private.send_friend_request(text),
  private.respond_friend_request(uuid,text),private.list_my_friends() from public,anon,authenticated;
-grant execute on function private.join_matchmaking(text),private.leave_matchmaking(),private.get_matchmaking_status(),
- private.get_my_player_tag(),private.search_players(text),private.send_friend_request(text),
- private.respond_friend_request(uuid,text),private.list_my_friends() to authenticated;
 revoke all on function public.join_matchmaking(text),public.leave_matchmaking(),public.get_matchmaking_status(),
  public.get_my_player_tag(),public.search_players(text),public.send_friend_request(text),
  public.respond_friend_request(uuid,text),public.list_my_friends() from public,anon;
