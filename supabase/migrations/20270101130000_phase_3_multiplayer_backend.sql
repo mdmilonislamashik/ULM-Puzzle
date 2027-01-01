@@ -49,7 +49,7 @@ begin
  end if;
  select * into v_waiter from public.matchmaking_queue
  where status='waiting' and user_id<>v_user and queued_at>=v_now-interval '90 seconds'
- order by queued_at for update skip locked limit 1;
+ order by queued_at limit 1 for update skip locked;
  if not found then
    insert into public.matchmaking_queue(user_id,display_name,status,match_id,player_id,queued_at,matched_at)
    values(v_user,v_name,'waiting',null,null,v_now,null)
@@ -180,11 +180,10 @@ begin
  if v_user is null then raise exception 'Authentication required'; end if;
  return coalesce((select jsonb_agg(jsonb_build_object('friendship_id',f.id,'status',f.status,
    'direction',case when f.requester_id=v_user then 'outgoing' else 'incoming' end,
-   'player_tag',p.player_tag,'display_name',p.display_name,'avatar_emoji',p.avatar_emoji))
+   'player_tag',p.player_tag,'display_name',p.display_name,'avatar_emoji',p.avatar_emoji) order by f.updated_at desc)
  from public.player_friendships f
  join public.player_profiles p on p.user_id=case when f.requester_id=v_user then f.addressee_id else f.requester_id end
- where v_user in(f.requester_id,f.addressee_id)
- order by f.updated_at desc),'[]'::jsonb);
+ where v_user in(f.requester_id,f.addressee_id)),'[]'::jsonb);
 end $$;
 
 create or replace function public.join_matchmaking(p_display_name text default 'Player')
