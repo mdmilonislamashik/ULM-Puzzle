@@ -67,7 +67,12 @@ begin
  insert into public.matchmaking_queue(user_id,display_name,status,match_id,player_id,queued_at,matched_at)
  values(v_user,v_name,'matched',v_match,v_me,v_now,v_now)
  on conflict(user_id) do update set display_name=excluded.display_name,status='matched',match_id=v_match,player_id=v_me,matched_at=v_now;
- perform private.start_match(v_match);
+ update public.matches set status='running',started_at=v_now,ends_at=v_now+interval '180 seconds' where id=v_match;
+ update public.match_players set player_status='playing' where match_id=v_match;
+ update public.player_boards pb
+ set tray_state=(select jsonb_agg(x.shape) from (select shape from private.puzzle_shapes order by random() limit 3) x),
+     turn_index=0,updated_at=v_now
+ from public.match_players mp where mp.id=pb.match_player_id and mp.match_id=v_match;
  return jsonb_build_object('status','matched','match_id',v_match,'player_id',v_me,'host',true);
 end $$;
 
