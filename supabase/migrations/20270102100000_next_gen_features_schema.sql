@@ -210,7 +210,7 @@ drop policy if exists guild_missions_create on public.guild_missions;
 create policy guild_missions_create on public.guild_missions for insert to authenticated with check(created_by=(select auth.uid()) and exists(select 1 from public.clan_members m where m.clan_id=guild_missions.clan_id and m.user_id=(select auth.uid()) and m.role in ('owner','officer')));
 
 drop policy if exists rooms_read on public.custom_game_rooms;
-create policy rooms_read on public.custom_game_rooms for select to authenticated using(status='open' or host_id=(select auth.uid()) or exists(select 1 from public.custom_room_members m where m.room_id=id and m.user_id=(select auth.uid())));
+create policy rooms_read on public.custom_game_rooms for select to authenticated using(status='open' or host_id=(select auth.uid()));
 drop policy if exists rooms_create on public.custom_game_rooms;
 create policy rooms_create on public.custom_game_rooms for insert to authenticated with check(host_id=(select auth.uid()));
 drop policy if exists rooms_host_update on public.custom_game_rooms;
@@ -222,14 +222,20 @@ create policy room_members_join on public.custom_room_members for insert to auth
 drop policy if exists room_members_leave on public.custom_room_members;
 create policy room_members_leave on public.custom_room_members for delete to authenticated using(user_id=(select auth.uid()));
 
+create or replace function public.ulp_is_private_tournament_member(p_tournament_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $ select exists(select 1 from public.private_tournament_entries e where e.tournament_id=p_tournament_id and e.user_id=auth.uid()) or exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $;
+create or replace function public.ulp_is_private_tournament_owner(p_tournament_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $ select exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $;
 drop policy if exists private_tournaments_read on public.private_tournaments;
-create policy private_tournaments_read on public.private_tournaments for select to authenticated using(owner_id=(select auth.uid()) or exists(select 1 from public.private_tournament_entries e where e.tournament_id=id and e.user_id=(select auth.uid())));
+create policy private_tournaments_read on public.private_tournaments for select to authenticated using(owner_id=(select auth.uid()) or public.ulp_is_private_tournament_member(id));
 drop policy if exists private_tournaments_create on public.private_tournaments;
 create policy private_tournaments_create on public.private_tournaments for insert to authenticated with check(owner_id=(select auth.uid()));
 drop policy if exists private_tournaments_update on public.private_tournaments;
 create policy private_tournaments_update on public.private_tournaments for update to authenticated using(owner_id=(select auth.uid())) with check(owner_id=(select auth.uid()));
 drop policy if exists private_entries_read on public.private_tournament_entries;
-create policy private_entries_read on public.private_tournament_entries for select to authenticated using(exists(select 1 from public.private_tournaments t where t.id=tournament_id and (t.owner_id=(select auth.uid()) or exists(select 1 from public.private_tournament_entries me where me.tournament_id=t.id and me.user_id=(select auth.uid())))));
+create policy private_entries_read on public.private_tournament_entries for select to authenticated using(user_id=(select auth.uid()) or public.ulp_is_private_tournament_owner(tournament_id));
 drop policy if exists private_entries_join on public.private_tournament_entries;
 create policy private_entries_join on public.private_tournament_entries for insert to authenticated with check(user_id=(select auth.uid()));
 
