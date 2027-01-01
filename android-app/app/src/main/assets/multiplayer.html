@@ -61,6 +61,6 @@ $('start').onclick=async()=>{const {error}=await sb.rpc('start_match',{p_match_i
 $('copy').onclick=async()=>{await navigator.clipboard.writeText(matchId);$('copy').textContent='COPIED'};
 $('leave').onclick=()=>{if(roomChannel)sb.removeChannel(roomChannel);if(poll)clearInterval(poll);matchId=null;show('entry')};
 $('again').onclick=()=>{if(roomChannel)sb.removeChannel(roomChannel);if(poll)clearInterval(poll);matchId=null;playerId=null;finished=false;locked=false;show('entry')};
-$('back').onclick=()=>location.href='/';
+$('back').onclick=()=>location.href='/index.html';
 (async()=>{if(await ensureAuth())say('Connected as guest. Create a match or join with a match code.');})();
 </script></body></html>
