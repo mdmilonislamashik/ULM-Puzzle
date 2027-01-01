@@ -39,7 +39,7 @@ if(b.id==='upRestore'){let c=window.ulpCloud;if(!c?.loadCloudProgress){$('upClou
 });
 launch.addEventListener('click',()=>open('dashboard'));$('upClose').addEventListener('click',close);navInit();
 function navInit(){root.querySelector('#upNav').addEventListener('click',e=>{let b=e.target.closest('[data-tab]');if(b)render(b.dataset.tab)})}
-window.addEventListener('ulp:move',e=>{let d=e.detail||{};lastMovePlatformSnapshot=JSON.parse(JSON.stringify(s));s.xp+=Math.max(1,Math.floor((+d.score||0)/10))+(+d.lines||0)*3;s.best=Math.max(s.best,+d.score||0);save();if(root.classList.contains('show')&&current==='dashboard')render('dashboard');if(root.classList.contains('show')&&current==='pass')render('pass')});
+window.addEventListener('ulp:move',e=>{let d=e.detail||{};lastMovePlatformSnapshot=JSON.parse(JSON.stringify(s));s.xp+=Math.max(1,Math.floor(Math.max(0,+d.scoreDelta||0)/10))+(+d.lines||0)*3;s.best=Math.max(s.best,+d.score||0);save();if(root.classList.contains('show')&&current==='dashboard')render('dashboard');if(root.classList.contains('show')&&current==='pass')render('pass')});
 window.addEventListener('ulp:win',()=>{s.xp+=50;save()});
 window.addEventListener('ulp:undo',()=>{if(!lastMovePlatformSnapshot)return;s=lastMovePlatformSnapshot;lastMovePlatformSnapshot=null;save();if(root.classList.contains('show'))render(current)});
 window.ulpUltimate={open,close,getState:()=>({...s})};save();
