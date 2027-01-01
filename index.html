@@ -578,6 +578,31 @@ main{margin-inline:auto!important;left:auto!important;right:auto!important}
   .head>.btn:last-child{grid-area:hub!important}
 }
 
+
+/* Screenshot refinement: corner menu and a slightly larger, balanced mobile play area.
+   Gameplay-only overrides; the approved cover markup and styles are untouched. */
+.head{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"brand home multiplayer menu";align-items:center}
+.head>.brand{grid-area:brand}
+.head>#home{grid-area:home}
+.head>#multiplayer{grid-area:multiplayer}
+.head>#featuresOpen{grid-area:menu;justify-self:end}
+@media(max-width:900px){
+  .head{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand brand menu" "home multiplayer menu";gap:5px 7px;align-items:center}
+  .head>.brand{padding:0!important;border:0!important;min-width:0}
+  .head>#home,.head>#multiplayer{width:100%;min-width:0}
+  .head>#featuresOpen{align-self:start;justify-self:end;width:38px!important;height:38px;min-width:38px!important;min-height:38px;padding:5px!important;border-radius:11px}
+  .head .menu-icon,.head .menu-icon i{width:18px}
+  .head .menu-label{display:none!important}
+  .board{width:min(100%,46dvh,390px)!important;max-height:calc(100% - 38px)!important;gap:3px!important;padding:5px!important}
+  .pieces{grid-template-rows:84px!important;gap:7px!important}
+  .piece{height:84px!important;min-height:84px!important;padding:6px!important}
+  .mini i{width:clamp(13px,3.2vw,19px)!important;height:clamp(13px,3.2vw,19px)!important}
+}
+@media(max-width:900px) and (max-height:700px){
+  .board{width:min(100%,43dvh,350px)!important;max-height:calc(100% - 34px)!important}
+  .pieces{grid-template-rows:70px!important}
+  .piece{height:70px!important;min-height:70px!important}
+}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><div class="home-loading" id="homeLoading" aria-live="polite"><div class="home-loading-card"><div class="home-spinner"></div><b>ULM PUZZLE ONLINE</b><small>Loading your game home…</small></div></div><div class="mode-picker" id="modePicker"><div class="mode-card"><div class="eyebrow">CHOOSE YOUR EXPERIENCE</div><h2>HOW DO YOU WANT TO PLAY?</h2><p>আপনার পছন্দের মোড নির্বাচন করুন। Offline-এ ইন্টারনেট লাগবে না। Online-এ Multiplayer ও Cloud সুবিধা ব্যবহার করতে পারবেন।</p><button class="mode-choice" id="offlineChoice"><b>📴 OFFLINE MODE</b><small>Play anywhere · Save progress on this device</small></button><button class="mode-choice online" id="onlineChoice"><b>🌐 ONLINE MODE</b><small>Multiplayer · Friends · Cloud features</small></button></div></div><main><header class="head"><div class="brand"><div class="logo" aria-label="Player avatar">🧩</div><div><h1>ULM <span style="color:#76eafa">Puzzle Online</span></h1><small>3D BLOCK BATTLE ARENA</small></div></div><button class="btn" id="home">⌂ HOME</button><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn feature-open" id="featuresOpen" type="button" aria-label="Open game menu" aria-controls="featureHub" aria-haspopup="dialog" title="Open game menu"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-label">MENU</span></button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
