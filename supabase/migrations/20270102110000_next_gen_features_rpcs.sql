@@ -781,3 +781,47 @@ do $$ begin alter publication supabase_realtime add table public.match_players;
 exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.matches;
 exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
+
+-- Aggregate only verified multiplayer outcomes and move records.
+create or replace function public.ulp_update_verified_player_stats()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v record;
+begin
+ if new.status<>'completed' or old.status='completed' then return new; end if;
+ for v in
+  select mp.user_id,mp.id player_id,mp.score,mp.lines_cleared,
+         case when mp.id=new.winner_player_id then 1 else 0 end won,
+         coalesce((select max(mm.lines_cleared) from public.match_moves mm where mm.match_player_id=mp.id),0) best_move_lines
+  from public.match_players mp where mp.match_id=new.id
+ loop
+  insert into public.player_statistics(user_id,verified_matches,verified_wins,total_lines,best_combo,best_verified_score)
+  values(v.user_id,1,v.won,v.lines_cleared,0,v.score)
+  on conflict(user_id) do update set
+   verified_matches=player_statistics.verified_matches+1,
+   verified_wins=player_statistics.verified_wins+excluded.verified_wins,
+   total_lines=player_statistics.total_lines+excluded.total_lines,
+   best_verified_score=greatest(player_statistics.best_verified_score,excluded.best_verified_score),
+   updated_at=clock_timestamp();
+ end loop;
+ return new;
+end $$;
+drop trigger if exists ulp_update_verified_stats_after_match on public.matches;
+create trigger ulp_update_verified_stats_after_match after update of status on public.matches
+for each row execute function public.ulp_update_verified_player_stats();
+
+create or replace function public.get_global_player_statistics(p_limit integer default 50)
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from (
+  select s.user_id,coalesce(p.display_name,'Player') display_name,coalesce(p.avatar_emoji,'🧩') avatar_emoji,
+   s.verified_matches,s.verified_wins,s.total_lines,s.best_combo,s.best_verified_score,
+   case when s.verified_matches>0 then round(s.verified_wins::numeric*100/s.verified_matches,1) else 0 end win_rate
+  from public.player_statistics s left join public.player_profiles p on p.user_id=s.user_id
+  order by s.verified_wins desc,s.total_lines desc,s.best_verified_score desc
+  limit greatest(1,least(p_limit,100))
+ ) x
+$$;
+revoke all on function public.ulp_update_verified_player_stats() from public,anon,authenticated;
+revoke all on function public.get_global_player_statistics(integer) from public,anon;
+grant execute on function public.get_global_player_statistics(integer) to authenticated;
