@@ -18,7 +18,7 @@ import android.widget.ProgressBar;
 
 public class MainActivity extends Activity {
     // APK v10.13 loads the exact latest production deployment requested by the user.
-    private static final String GAME_URL = "https://ulm-puzzle-jqdpptbqy-mdmilonashiks-projects.vercel.app/";
+    private static final String GAME_URL = "https://ulm-puzzle.vercel.app/";
     private WebViewAssetLoader assetLoader;
     private WebView webView;
     private ProgressBar progress;
