@@ -6,7 +6,8 @@ begin
   or to_regprocedure('public.create_custom_room(text,text,text,integer)') is null
   or to_regprocedure('public.send_match_chat(uuid,text,text)') is null
   or to_regprocedure('public.claim_daily_login()') is null
-  or to_regprocedure('public.get_match_replay(uuid)') is null then
+  or to_regprocedure('public.get_match_replay(uuid)') is null
+  or to_regprocedure('public.get_daily_login_calendar()') is null then
   raise exception 'One or more required Next Gen RPCs are missing';
  end if;
  select count(*) into v_count from pg_trigger where not tgisinternal and tgname like 'ulp_%';
