@@ -1,0 +1,23 @@
+name: Validate ULM Combined Menu and Profile
+on:
+  push:
+    branches: [feature/combined-menu-profile-avatar]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'features.js'
+      - 'cloud-features.js'
+      - '.github/workflows/validate-profile-account.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate profile feature JavaScript
+        run: node --check features.js
+      - name: Validate cloud account JavaScript
+        run: node --check cloud-features.js
