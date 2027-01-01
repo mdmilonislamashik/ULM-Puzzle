@@ -653,6 +653,33 @@ main{margin-inline:auto!important;left:auto!important;right:auto!important}
   .hero .timer b{font-size:18px!important}
 }
 
+
+/* Hub modal layout hardening: keep header and category tabs visible above scrollable content. */
+.feature-overlay{padding:8px!important;align-items:center!important}
+.feature-card{height:min(92dvh,820px)!important;max-height:92dvh!important;min-height:0!important;overflow:hidden!important}
+.feature-head,.feature-tabs{flex:0 0 auto!important;position:relative!important;z-index:2!important}
+.feature-tabs{min-height:48px!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;scrollbar-width:thin!important;overscroll-behavior-x:contain!important}
+.feature-content{flex:1 1 auto!important;min-height:0!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;position:relative!important;z-index:1!important;padding-bottom:calc(18px + env(safe-area-inset-bottom))!important}
+.feature-content>*{min-width:0!important}
+@media(max-width:650px){
+ .feature-overlay{padding:5px!important}
+ .feature-card{width:100%!important;height:calc(100dvh - 16px - env(safe-area-inset-top))!important;max-height:calc(100dvh - 16px - env(safe-area-inset-top))!important;border-radius:16px!important}
+ .feature-head{padding:10px 12px!important}
+ .feature-tabs{min-height:44px!important;padding:6px!important;gap:5px!important}
+ .feature-tabs button{font-size:9px!important;padding:8px 10px!important}
+ .feature-content{padding:10px!important}
+ .ng-grid{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+ .ng-card{margin:0!important;padding:12px!important;min-width:0!important}
+ .ng-card h3{line-height:1.25!important}
+ .ng-preview{font-size:clamp(22px,6vw,32px)!important;overflow-wrap:anywhere}
+ .ng-select{max-width:100%!important}
+}
+.account-mode-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.account-mode-picker button{min-height:42px;border:1px solid #456080;border-radius:10px;background:#142844;color:#dcecff;font-weight:800;font-size:11px}
+.account-mode-picker button.active{background:linear-gradient(100deg,#63e6f3,#a68cff);color:#091629;border-color:transparent}
+.account-fields[hidden],.account-mode-picker[hidden]{display:none!important}
+.account-fields{padding:12px;border:1px solid #456080;border-radius:12px;background:#09172b;margin-top:8px}
+
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><div class="home-loading" id="homeLoading" aria-live="polite"><div class="home-loading-card"><div class="home-spinner"></div><b>ULM PUZZLE ONLINE</b><small>Loading your game home…</small></div></div><div class="mode-picker" id="modePicker"><div class="mode-card"><div class="eyebrow">CHOOSE YOUR EXPERIENCE</div><h2>HOW DO YOU WANT TO PLAY?</h2><p>আপনার পছন্দের মোড নির্বাচন করুন। Offline-এ ইন্টারনেট লাগবে না। Online-এ Multiplayer ও Cloud সুবিধা ব্যবহার করতে পারবেন।</p><button class="mode-choice" id="offlineChoice"><b>📴 OFFLINE MODE</b><small>Play anywhere · Save progress on this device</small></button><button class="mode-choice online" id="onlineChoice"><b>🌐 ONLINE MODE</b><small>Multiplayer · Friends · Cloud features</small></button></div></div><main><header class="head"><div class="brand"><div class="logo" aria-label="Player avatar">🧩</div><div><h1>ULM <span style="color:#76eafa">Puzzle Online</span></h1><small>3D BLOCK BATTLE ARENA</small></div></div><button class="btn" id="home">⌂ HOME</button><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn feature-open" id="featuresOpen" type="button" aria-label="Open game menu" aria-controls="featureHub" aria-haspopup="dialog" title="Open game menu"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-label">MENU</span></button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
