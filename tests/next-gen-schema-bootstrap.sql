@@ -66,20 +66,41 @@ create or replace function private.is_match_participant(p_match_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid()) $$;
 create or replace function private.create_match(p_display_name text default 'Player',p_max_players integer default 2)
-returns jsonb language sql security definer set search_path=''
-as $$ select jsonb_build_object('match_id',gen_random_uuid(),'player_id',gen_random_uuid(),'status','waiting') $$;
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_match uuid; v_player uuid;
+begin
+ insert into public.matches(created_by,max_players) values(auth.uid(),p_max_players) returning id into v_match;
+ insert into public.match_players(match_id,user_id,display_name) values(v_match,auth.uid(),coalesce(nullif(p_display_name,''),'Player')) returning id into v_player;
+ insert into public.player_boards(match_id,match_player_id) values(v_match,v_player);
+ return jsonb_build_object('match_id',v_match,'player_id',v_player,'status','waiting');
+end $$;
 create or replace function public.create_match(p_display_name text default 'Player',p_max_players integer default 2)
 returns jsonb language sql set search_path=''
 as $$ select private.create_match(p_display_name,p_max_players) $$;
 create or replace function private.join_match(p_match_id uuid,p_display_name text default 'Player')
-returns jsonb language sql security definer set search_path=''
-as $$ select jsonb_build_object('match_id',p_match_id,'status','joined') $$;
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_player uuid;
+begin
+ if not exists(select 1 from public.matches where id=p_match_id and status='waiting') then raise exception 'Match is not waiting'; end if;
+ if exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid()) then raise exception 'Already joined'; end if;
+ if (select count(*) from public.match_players where match_id=p_match_id)>=(select max_players from public.matches where id=p_match_id) then raise exception 'Match full'; end if;
+ insert into public.match_players(match_id,user_id,display_name) values(p_match_id,auth.uid(),coalesce(nullif(p_display_name,''),'Player')) returning id into v_player;
+ insert into public.player_boards(match_id,match_player_id) values(p_match_id,v_player);
+ return jsonb_build_object('match_id',p_match_id,'player_id',v_player,'status','joined');
+end $$;
 create or replace function public.join_match(p_match_id uuid,p_display_name text default 'Player')
 returns jsonb language sql set search_path=''
 as $$ select private.join_match(p_match_id,p_display_name) $$;
 create or replace function private.start_match(p_match_id uuid)
-returns jsonb language sql security definer set search_path=''
-as $$ select jsonb_build_object('match_id',p_match_id,'status','running') $$;
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+ update public.matches set status='running',started_at=now(),ends_at=now()+interval '180 seconds' where id=p_match_id;
+ update public.match_players set player_status='playing' where match_id=p_match_id;
+ return jsonb_build_object('match_id',p_match_id,'status','running');
+end $$;
 create or replace function public.start_match(p_match_id uuid)
 returns jsonb language sql set search_path=''
 as $$ select private.start_match(p_match_id) $$;
