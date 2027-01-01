@@ -1,5 +1,5 @@
 const CACHE='ulm-puzzle-v9';
-const ASSETS=['/','/index.html','/manifest.webmanifest','/icon.svg','/multiplayer.html','/features.js','/cloud-features.js','/modes.js','/ultimate-platform.js'];
+const ASSETS=['/index.html','/manifest.webmanifest','/icon.svg','/multiplayer.html','/features.js','/cloud-features.js','/modes.js','/ultimate-platform.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
@@ -10,7 +10,7 @@ self.addEventListener('fetch',event=>{
     event.respondWith(fetch(event.request).then(response=>{
       if(response.ok)caches.open(CACHE).then(cache=>cache.put('/',response.clone()));
       return response;
-    }).catch(()=>caches.match('/')));
+    }).catch(()=>caches.match('/')||caches.match('/index.html')));
     return;
   }
   event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{
