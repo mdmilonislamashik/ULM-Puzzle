@@ -3,6 +3,7 @@
 const KEY='ulpFeaturePackV1';
 const defaults={profile:{name:'Player',avatar:'🧩'},coins:100,unlockedThemes:['aurora'],theme:'aurora',achievements:[],inventory:{undo:0,shuffle:0,clear:0},stats:{wins:0,totalMoves:0,totalLines:0,bestScore:0,highestLevel:1,maxCombo:0,dailyClaims:0},daily:{}};
 let data;
+let lastMoveFeatureSnapshot=null;
 try{data={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};data.profile={...defaults.profile,...(data.profile||{})};data.coins=Number.isFinite(Number(data.coins))?Math.max(0,Number(data.coins)):defaults.coins;data.stats={...defaults.stats,...(data.stats||{})};data.unlockedThemes=data.unlockedThemes||['aurora'];data.achievements=data.achievements||[];data.inventory={undo:0,shuffle:0,clear:0,...(data.inventory||{})};data.daily=data.daily||{}}catch{data=JSON.parse(JSON.stringify(defaults))}
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
@@ -95,7 +96,8 @@ $('featureContent')?.addEventListener('click',async e=>{
  if(b.dataset.viewTournament){refreshTournamentRank(b.dataset.viewTournament)}
  if(b.dataset.joinTournament){const res=await window.ulpCloud.joinTournament(b.dataset.joinTournament);if(res.error){toast(res.error);return}toast('Tournament joined ✓');loadTournaments();refreshTournamentRank(b.dataset.joinTournament)}
 });
-window.addEventListener('ulp:move',e=>{const d=e.detail||{};data.stats.totalMoves++;data.stats.totalLines+=d.lines||0;data.stats.bestScore=Math.max(data.stats.bestScore,d.score||0);data.stats.highestLevel=Math.max(data.stats.highestLevel,d.level||1);data.stats.maxCombo=Math.max(data.stats.maxCombo,d.combo||0);progressDaily(d);if(d.lines)rewardCoins((d.lines*2)+(d.combo>1?5:0),d.combo>1?'COMBO BONUS':'LINE BONUS');checkBadges();save();if($('featureHub')?.classList.contains('show')){const tab=document.querySelector('#featureTabs button.active')?.dataset.tab;if(tab==='profile'||tab==='daily'||tab==='trophies'||tab==='shop')render(tab)}});
+window.addEventListener('ulp:move',e=>{const d=e.detail||{};lastMoveFeatureSnapshot=JSON.parse(JSON.stringify(data));data.stats.totalMoves++;data.stats.totalLines+=d.lines||0;data.stats.bestScore=Math.max(data.stats.bestScore,d.score||0);data.stats.highestLevel=Math.max(data.stats.highestLevel,d.level||1);data.stats.maxCombo=Math.max(data.stats.maxCombo,d.combo||0);progressDaily(d);if(d.lines)rewardCoins((d.lines*2)+(d.combo>1?5:0),d.combo>1?'COMBO BONUS':'LINE BONUS');checkBadges();save();if($('featureHub')?.classList.contains('show')){const tab=document.querySelector('#featureTabs button.active')?.dataset.tab;if(tab==='profile'||tab==='daily'||tab==='trophies'||tab==='shop')render(tab)}});
+window.addEventListener('ulp:undo',()=>{if(!lastMoveFeatureSnapshot)return;data=lastMoveFeatureSnapshot;lastMoveFeatureSnapshot=null;save();window.ulpFeatureData=data;if($('featureHub')?.classList.contains('show')){const tab=document.querySelector('#featureTabs button.active')?.dataset.tab;if(tab)render(tab)}});
 window.addEventListener('ulp:win',e=>{const d=e.detail||{};data.stats.wins++;data.stats.highestLevel=Math.max(data.stats.highestLevel,d.level||1);data.stats.bestScore=Math.max(data.stats.bestScore,d.score||0);rewardCoins(d.boss?70:20,d.boss?'BOSS CLEAR REWARD':'LEVEL CLEAR REWARD');if(d.boss)unlock('boss_win');if(d.level>=10)unlock('level_10');if(d.level>=50)unlock('level_50');checkBadges();save()});
 window.ulpThemeHue=themes.find(t=>t.id===data.theme)?.hue??190;window.ulpGame?.setTheme(window.ulpThemeHue);
 window.ulpFeatureData=data;
