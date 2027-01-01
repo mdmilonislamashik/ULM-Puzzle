@@ -638,6 +638,6 @@ $('modalBtn').onclick=()=>{if($('status').textContent==='LEVEL COMPLETE'){level+
 $('board').onclick=e=>{if(ended||selected<0)return;let el=e.target.closest('.cell');if(!el||drag)return;let p=+el.dataset.i,c=near(pieces[selected],p/8|0,p%8);if(c)place(selected,c.y,c.x);else say('এখানে কোনো বৈধ জায়গা নেই')};
 $('sound').onclick=()=>{sound=!sound;localStorage.ulpSound=sound?'1':'0';$('sound').textContent=sound?'♫ SOUND ON':'♫ SOUND OFF';if(sound)tone()};
 $('vibe').onclick=()=>{vibe=!vibe;localStorage.ulpVibe=vibe?'1':'0';$('vibe').textContent=vibe?'〰 VIBE ON':'〰 VIBE OFF';buzz()};
-boardInit();stats();tick();const savedAtLaunch=readSave();if(savedAtLaunch&&!savedAtLaunch.ended)restoreGame();else{level=Math.max(1,+(localStorage.ulpCurrentLevel||localStorage.ulpUnlockedLevel||1));stats();}if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
+boardInit();level=Math.max(1,+(localStorage.ulpCurrentLevel||localStorage.ulpUnlockedLevel||1));stats();tick();if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 })();
 </script><script src="/ultimate-platform.js" defer></script><script src="/features.js" defer></script><script src="/modes.js" defer></script></body></html>
