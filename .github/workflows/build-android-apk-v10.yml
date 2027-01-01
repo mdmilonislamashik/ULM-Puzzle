@@ -6,6 +6,7 @@ on:
       - main
       - build/android-apk-v10
       - build/offline-online-apk-v10.10
+      - fix/android-practice-navigation-account-login
     paths:
       - 'android-app/**'
       - '.github/workflows/build-android-apk-v10.yml'
