@@ -604,3 +604,129 @@ revoke all on function public.ulp_current_ranked_season(),public.ulp_apply_ranke
 revoke all on function private.start_match(uuid) from public,anon,authenticated;
 grant execute on function private.start_match(uuid) to authenticated;
 grant execute on function public.create_daily_match(text),public.claim_daily_puzzle(uuid) to authenticated;
+
+-- Close direct-write paths that would bypass RPC validation, throttling or reward checks.
+drop policy if exists cosmetics_self on public.player_cosmetics;
+create policy cosmetics_read_self on public.player_cosmetics for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists notifications_update_self on public.player_notifications;
+drop policy if exists clan_invites_respond on public.clan_invites;
+drop policy if exists guild_missions_create on public.guild_missions;
+drop policy if exists rooms_create on public.custom_game_rooms;
+drop policy if exists rooms_host_update on public.custom_game_rooms;
+drop policy if exists room_members_join on public.custom_room_members;
+drop policy if exists private_tournaments_create on public.private_tournaments;
+drop policy if exists private_tournaments_update on public.private_tournaments;
+drop policy if exists private_entries_join on public.private_tournament_entries;
+drop policy if exists spectators_join on public.match_spectators;
+drop policy if exists match_chat_insert on public.match_chat_messages;
+revoke insert,update,delete on public.player_cosmetics,public.player_notifications,public.clan_invites,
+ public.guild_missions,public.custom_game_rooms,public.custom_room_members,public.private_tournaments,
+ public.private_tournament_entries,public.match_spectators,public.match_chat_messages from anon,authenticated;
+
+create table if not exists public.guild_mission_reward_claims(
+ mission_id uuid not null references public.guild_missions(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ claimed_at timestamptz not null default now(),
+ primary key(mission_id,user_id)
+);
+alter table public.guild_mission_reward_claims enable row level security;
+drop policy if exists guild_reward_claims_self_read on public.guild_mission_reward_claims;
+create policy guild_reward_claims_self_read on public.guild_mission_reward_claims for select to authenticated using(user_id=(select auth.uid()));
+revoke insert,update,delete on public.guild_mission_reward_claims from anon,authenticated;
+
+create or replace function public.claim_guild_mission_reward(p_mission_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_mission public.guild_missions%rowtype; v_amount integer;
+begin
+ select * into v_mission from public.guild_missions where id=p_mission_id and status='completed' for update;
+ if not found then raise exception 'Mission is not completed'; end if;
+ if not exists(select 1 from public.guild_mission_contributions where mission_id=p_mission_id and user_id=auth.uid()) then raise exception 'No verified contribution found'; end if;
+ insert into public.guild_mission_reward_claims(mission_id,user_id) values(p_mission_id,auth.uid()) on conflict do nothing;
+ if not found then return jsonb_build_object('claimed',false,'already_claimed',true); end if;
+ v_amount:=v_mission.reward_coins;
+ insert into public.player_feature_wallet(user_id,coins) values(auth.uid(),v_amount)
+ on conflict(user_id) do update set coins=player_feature_wallet.coins+v_amount,updated_at=clock_timestamp();
+ return jsonb_build_object('claimed',true,'coins',v_amount);
+end $$;
+
+create or replace function public.get_my_clan()
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce((select jsonb_build_object('clan',to_jsonb(c),'role',m.role,
+  'members',(select coalesce(jsonb_agg(jsonb_build_object('user_id',cm.user_id,'role',cm.role,'display_name',coalesce(pp.display_name,'Player'),'player_tag',pp.player_tag) order by cm.joined_at),'[]'::jsonb)
+   from public.clan_members cm left join public.player_profiles pp on pp.user_id=cm.user_id where cm.clan_id=c.id),
+  'missions',(select coalesce(jsonb_agg(to_jsonb(gm) order by gm.created_at desc),'[]'::jsonb) from public.guild_missions gm where gm.clan_id=c.id))
+ from public.clan_members m join public.clans c on c.id=m.clan_id where m.user_id=auth.uid()),'{}'::jsonb)
+$$;
+
+create or replace function public.get_my_notifications(p_limit integer default 30)
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(to_jsonb(n) order by n.created_at desc),'[]'::jsonb)
+ from (select * from public.player_notifications where user_id=auth.uid() order by created_at desc limit greatest(1,least(p_limit,100))) n
+$$;
+
+create or replace function public.get_my_game_settings()
+returns jsonb language sql stable security definer set search_path=''
+as $$ select coalesce((select settings from public.player_game_settings where user_id=auth.uid()),'{}'::jsonb) $$;
+
+create or replace function public.get_my_cosmetics()
+returns jsonb language sql stable security definer set search_path=''
+as $$ select coalesce((select to_jsonb(c) from public.player_cosmetics c where user_id=auth.uid()),'{}'::jsonb) $$;
+
+create or replace function public.get_private_tournament_leaderboard(p_tournament_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+begin
+ if not public.ulp_is_private_tournament_member(p_tournament_id) then raise exception 'Tournament membership required'; end if;
+ return (select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from (
+  select e.user_id,coalesce(p.display_name,'Player') display_name,e.score,e.joined_at
+  from public.private_tournament_entries e left join public.player_profiles p on p.user_id=e.user_id
+  where e.tournament_id=p_tournament_id order by e.score desc,e.joined_at asc
+ ) x);
+end $$;
+
+create or replace function public.get_match_replay(p_match_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+declare v jsonb;
+begin
+ if not exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid())
+ and not exists(select 1 from public.match_spectators where match_id=p_match_id and user_id=auth.uid()) then
+  raise exception 'Match access required';
+ end if;
+ select jsonb_build_object('replay',r.replay,'move_count',r.move_count,'created_at',r.created_at) into v
+ from public.match_replays r where r.match_id=p_match_id;
+ return coalesce(v,'{}'::jsonb);
+end $$;
+
+create or replace function public.get_ranked_profile()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_season uuid; v jsonb;
+begin
+ v_season:=public.ulp_current_ranked_season();
+ select to_jsonb(s) into v from public.player_ranked_stats s where s.season_id=v_season and s.user_id=auth.uid();
+ return jsonb_build_object('season_id',v_season,'stats',coalesce(v,'{}'::jsonb));
+end $$;
+
+create or replace function public.get_match_chat(p_match_id uuid,p_after bigint default 0)
+returns jsonb language plpgsql stable security definer set search_path=''
+as $$
+begin
+ if not exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid())
+ and not exists(select 1 from public.match_spectators where match_id=p_match_id and user_id=auth.uid()) then raise exception 'Match access required'; end if;
+ return (select coalesce(jsonb_agg(to_jsonb(x) order by x.id),'[]'::jsonb) from (
+  select m.id,m.user_id,coalesce(p.display_name,'Player') display_name,m.message_kind,m.message,m.created_at
+  from public.match_chat_messages m left join public.player_profiles p on p.user_id=m.user_id
+  where m.match_id=p_match_id and m.id>p_after order by m.id limit 50
+ ) x);
+end $$;
+
+revoke all on function public.claim_guild_mission_reward(uuid),public.get_my_clan(),public.get_my_notifications(integer),
+ public.get_my_game_settings(),public.get_my_cosmetics(),public.get_private_tournament_leaderboard(uuid),
+ public.get_match_replay(uuid),public.get_ranked_profile(),public.get_match_chat(uuid,bigint) from public,anon;
+grant execute on function public.claim_guild_mission_reward(uuid),public.get_my_clan(),public.get_my_notifications(integer),
+ public.get_my_game_settings(),public.get_my_cosmetics(),public.get_private_tournament_leaderboard(uuid),
+ public.get_match_replay(uuid),public.get_ranked_profile(),public.get_match_chat(uuid,bigint) to authenticated;
