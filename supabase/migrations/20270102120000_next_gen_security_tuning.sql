@@ -59,3 +59,30 @@ create policy room_members_read on public.custom_room_members for select to auth
 );
 revoke all on function public.ulp_is_clan_member(uuid),public.ulp_is_custom_room_member(uuid) from public,anon;
 grant execute on function public.ulp_is_clan_member(uuid),public.ulp_is_custom_room_member(uuid) to authenticated;
+
+-- Rotate the 30-day login cycle so the 30-day milestone is not repeatable every day.
+create or replace function public.claim_daily_login()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_prev date; v_streak integer; v_reward integer;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ insert into public.player_feature_wallet(user_id) values(v_user) on conflict do nothing;
+ select last_login_date,login_streak into v_prev,v_streak from public.player_feature_wallet where user_id=v_user for update;
+ if v_prev=v_day then return jsonb_build_object('claimed',false,'already_claimed',true,'streak',v_streak); end if;
+ v_streak:=case when v_prev=v_day-1 then (v_streak%30)+1 else 1 end;
+ v_reward:=case when v_streak=30 then 500 when v_streak=14 then 200 when v_streak=7 then 100 when v_streak%7=0 then 150 else 10+v_streak*2 end;
+ insert into public.player_daily_login_claims(user_id,claim_date,streak_day,coins) values(v_user,v_day,v_streak,v_reward);
+ update public.player_feature_wallet set coins=coins+v_reward,login_streak=v_streak,last_login_date=v_day,updated_at=clock_timestamp() where user_id=v_user;
+ return jsonb_build_object('claimed',true,'streak',v_streak,'coins',v_reward,'total_coins',(select coins from public.player_feature_wallet where user_id=v_user));
+end $$;
+
+create or replace function public.get_daily_login_calendar()
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(jsonb_build_object('date',d.day,'claimed',c.claim_date is not null,'streak_day',c.streak_day,'coins',c.coins) order by d.day),'[]'::jsonb)
+ from (select (clock_timestamp() at time zone 'Asia/Dhaka')::date-generate_series(0,29) as day) d
+ left join public.player_daily_login_claims c on c.user_id=auth.uid() and c.claim_date=d.day
+$$;
+revoke all on function public.get_daily_login_calendar() from public,anon;
+grant execute on function public.get_daily_login_calendar() to authenticated;
