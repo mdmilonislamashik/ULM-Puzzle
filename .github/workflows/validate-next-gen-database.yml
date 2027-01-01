@@ -34,7 +34,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090341_next_gen_features_schema.sql
           psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090343_next_gen_features_rpcs.sql
-          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102120000_next_gen_security_tuning.sql
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090830_next_gen_security_tuning.sql
       - name: Run server-authoritative gameplay RPC smoke tests
         env:
           PGPASSWORD: postgres
