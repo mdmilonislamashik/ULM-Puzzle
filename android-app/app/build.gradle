@@ -10,8 +10,8 @@ android {
         applicationId 'com.ulm.puzzle'
         minSdk 23
         targetSdk 35
-        versionCode 23
-        versionName '10.13' // APK v10.13 loads exact production deployment URL
+        versionCode 24
+        versionName '10.14' // APK v10.14 loads verified stable Production aliasn deployment URL
     }
 
     compileOptions {
