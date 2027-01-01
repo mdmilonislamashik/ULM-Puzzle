@@ -662,4 +662,4 @@ $('sound').onclick=()=>{sound=!sound;localStorage.ulpSound=sound?'1':'0';$('soun
 $('vibe').onclick=()=>{vibe=!vibe;localStorage.ulpVibe=vibe?'1':'0';$('vibe').textContent=vibe?'〰 VIBE ON':'〰 VIBE OFF';buzz()};
 boardInit();level=Math.max(1,+(localStorage.ulpCurrentLevel||localStorage.ulpUnlockedLevel||1));stats();tick(false);if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 })();
-</script><script src="/ultimate-platform.js" defer></script><script src="/features.js" defer></script><script src="/modes.js" defer></script></body></html>
+</script><script src="/ultimate-platform.js" defer></script><script src="/features.js" defer></script><script src="/modes.js" defer></script><script src="/next-gen-features.js" defer></script></body></html>
