@@ -603,6 +603,28 @@ main{margin-inline:auto!important;left:auto!important;right:auto!important}
   .pieces{grid-template-rows:70px!important}
   .piece{height:70px!important;min-height:70px!important}
 }
+
+/* Header navigation correction: swap HUB/MENU slots and polish the mobile bar. */
+.head{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto auto!important;grid-template-areas:"brand home multiplayer hub menu"!important;align-items:center!important;gap:8px!important}
+.head>.brand{grid-area:brand!important;min-width:0}
+.head>#home{grid-area:home!important}
+.head>#multiplayer{grid-area:multiplayer!important}
+.head>.ulp-hub-launch{grid-area:hub!important;justify-self:stretch!important}
+.head>#featuresOpen{grid-area:menu!important;justify-self:stretch!important}
+.head>.btn{min-width:78px;min-height:40px;padding:9px 12px!important;border-radius:12px!important;font-size:10px!important;letter-spacing:.35px!important;white-space:nowrap!important;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:inset 0 1px #ffffff18,0 5px 12px #02081744}
+.head>.ulp-hub-launch{border:1px solid #8a75ff!important;background:linear-gradient(135deg,#354a78,#34245e)!important;color:#f4f0ff!important}
+.head>#featuresOpen{border:1px solid #65dff0!important;background:linear-gradient(135deg,#16465a,#12324c)!important;color:#b9f8ff!important}
+.head>.btn:active{filter:brightness(1.18)}
+@media(max-width:900px){
+ .head{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-areas:"brand brand brand brand" "home multiplayer hub menu"!important;gap:6px!important}
+ .head>.brand{grid-column:1/-1!important}
+ .head>.btn{min-width:0!important;width:100%;min-height:36px!important;padding:7px 3px!important;font-size:clamp(7px,2.05vw,10px)!important;border-radius:10px!important}
+ .head .menu-label{font-size:inherit}
+}
+@media(max-width:360px){
+ .head{gap:4px!important;padding:5px!important}
+ .head>.btn{font-size:7px!important;padding:6px 1px!important;letter-spacing:0!important}
+}
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><div class="home-loading" id="homeLoading" aria-live="polite"><div class="home-loading-card"><div class="home-spinner"></div><b>ULM PUZZLE ONLINE</b><small>Loading your game home…</small></div></div><div class="mode-picker" id="modePicker"><div class="mode-card"><div class="eyebrow">CHOOSE YOUR EXPERIENCE</div><h2>HOW DO YOU WANT TO PLAY?</h2><p>আপনার পছন্দের মোড নির্বাচন করুন। Offline-এ ইন্টারনেট লাগবে না। Online-এ Multiplayer ও Cloud সুবিধা ব্যবহার করতে পারবেন।</p><button class="mode-choice" id="offlineChoice"><b>📴 OFFLINE MODE</b><small>Play anywhere · Save progress on this device</small></button><button class="mode-choice online" id="onlineChoice"><b>🌐 ONLINE MODE</b><small>Multiplayer · Friends · Cloud features</small></button></div></div><main><header class="head"><div class="brand"><div class="logo" aria-label="Player avatar">🧩</div><div><h1>ULM <span style="color:#76eafa">Puzzle Online</span></h1><small>3D BLOCK BATTLE ARENA</small></div></div><button class="btn" id="home">⌂ HOME</button><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn feature-open" id="featuresOpen" type="button" aria-label="Open game menu" aria-controls="featureHub" aria-haspopup="dialog" title="Open game menu"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-label">MENU</span></button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
