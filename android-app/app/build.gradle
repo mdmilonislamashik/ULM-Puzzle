@@ -10,8 +10,8 @@ android {
         applicationId 'com.ulm.puzzle'
         minSdk 23
         targetSdk 35
-        versionCode 20
-        versionName '10.10' // APK v10.10 practice navigation and account login
+        versionCode 21
+        versionName '10.11' // APK v10.11 Next Gen online and offline feature pack
     }
 
     compileOptions {

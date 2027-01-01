@@ -1,0 +1,43 @@
+name: Validate next-generation features
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/20-next-gen-game-features]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check next-gen-features.js
+          node --check android-app/app/src/main/assets/next-gen-features.js
+          node --check --input-type=module < cloud-features.js
+          node --check --input-type=module < android-app/app/src/main/assets/cloud-features.js
+      - name: Verify web and Android feature bundles match
+        run: |
+          cmp next-gen-features.js android-app/app/src/main/assets/next-gen-features.js
+          cmp cloud-features.js android-app/app/src/main/assets/cloud-features.js
+      - name: Verify approved cover is unchanged
+        run: |
+          python - <<'PY'
+          import subprocess
+          def cover(s):
+              start=s.index('<section class="cover" id="cover">')
+              end=s.index('</section>', start)+len('</section>')
+              return s[start:end]
+          base=subprocess.check_output(['git','show','origin/main:index.html'],text=True)
+          current=open('index.html',encoding='utf-8').read()
+          android=open('android-app/app/src/main/assets/index.html',encoding='utf-8').read()
+          assert cover(base)==cover(current), 'Production cover changed in web build'
+          assert cover(base)==cover(android), 'Production cover changed in Android bundle'
+          print('Approved cover unchanged in web and Android builds.')
+          PY
+      - name: Check patch whitespace
+        run: git diff --check origin/main...HEAD

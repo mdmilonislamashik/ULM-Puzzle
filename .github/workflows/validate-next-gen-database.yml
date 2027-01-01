@@ -1,0 +1,45 @@
+name: Validate Next Gen database migrations
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/20-next-gen-game-features]
+jobs:
+  postgres-migration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ulm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ulm_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Bootstrap existing ULM schema dependencies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-schema-bootstrap.sql
+      - name: Apply next-generation migrations to clean PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090341_next_gen_features_schema.sql
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090343_next_gen_features_rpcs.sql
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101090830_next_gen_security_tuning.sql
+      - name: Run server-authoritative gameplay RPC smoke tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-rpc-smoke.sql
+      - name: Assert RPCs, RLS and helper privileges
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-ci-assertions.sql
