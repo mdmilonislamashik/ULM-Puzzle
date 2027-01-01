@@ -734,7 +734,7 @@ const rand=()=>{
  if(random()<.22)s=s.map(([r,c])=>[r,Math.max(...s.map(p=>p[1]))-c]);
  return s;
 };
-const buzz=(pattern=22)=>{if(!vibe)return;try{if(navigator.vibrate)navigator.vibrate(pattern)}catch{}};
+let lastBuzzAt=0;const buzz=(pattern=22)=>{if(!vibe)return;const now=Date.now();if(now-lastBuzzAt<85)return;lastBuzzAt=now;try{if(navigator.vibrate)navigator.vibrate(pattern)}catch{}};
 const getAudio=()=>{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;audio??=new C();if(audio.state==='suspended')audio.resume().catch(()=>{});return audio};
 const tone=(f=600)=>{if(!sound)return;try{const ctx=getAudio();if(!ctx)return;const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.055,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.17)}catch{}};
 const playJingle=(notes)=>{if(!sound)return;try{const ctx=getAudio();if(!ctx)return;const start=ctx.currentTime+.025;notes.forEach(([freq,duration],i)=>{const t=start+i*.17,o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.075,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+duration+.01)})}catch{}};
@@ -837,6 +837,8 @@ $('modalBtn').onclick=()=>{const status=$('status').textContent;if(status==='ADV
 $('board').onclick=e=>{if(ended||selected<0)return;let el=e.target.closest('.cell');if(!el||drag)return;let p=+el.dataset.i,c=near(pieces[selected],p/8|0,p%8);if(c)place(selected,c.y,c.x);else say('এখানে কোনো বৈধ জায়গা নেই')};
 $('sound').onclick=()=>{sound=!sound;localStorage.ulpSound=sound?'1':'0';$('sound').textContent=sound?'♫ SOUND ON':'♫ SOUND OFF';if(sound)tone()};
 $('vibe').onclick=()=>{vibe=!vibe;localStorage.ulpVibe=vibe?'1':'0';$('vibe').textContent=vibe?'〰 VIBE ON':'〰 VIBE OFF';buzz()};
+document.addEventListener('click',e=>{const control=e.target.closest('button,a,input,select,textarea,summary,[role="button"],[data-tab]');if(!control||control.closest('#board,.piece'))return;const before=lastBuzzAt;setTimeout(()=>{if(lastBuzzAt===before)buzz(16)},0)},true);
+
 boardInit();level=Math.max(1,+(localStorage.ulpCurrentLevel||localStorage.ulpUnlockedLevel||1));stats();tick(false);if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 })();
 </script><script src="/ultimate-platform.js" defer></script><script src="/features.js" defer></script><script src="/modes.js" defer></script><script src="/next-gen-features.js" defer></script></body></html>
