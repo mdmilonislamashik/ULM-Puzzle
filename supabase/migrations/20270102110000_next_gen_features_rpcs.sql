@@ -926,17 +926,11 @@ $$;
 create or replace function public.ulp_apply_clan_battle_progress()
 returns trigger language plpgsql security definer set search_path=''
 as $$
-declare b record; c record; v_points integer;
+declare b record; c record;
 begin
  if new.status<>'completed' or old.status='completed' then return new; end if;
  for b in select * from public.clan_battles where status='active' and ends_at>clock_timestamp() loop
-  select cm.clan_id,coalesce(sum(mp.score),0)::integer points into c
-   from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id
-   where mp.match_id=new.id and cm.clan_id in (b.challenger_clan_id,b.opponent_clan_id)
-   group by cm.clan_id;
-  if found then
-   -- Each side is recorded independently, and only if both clans played in this verified match.
-   if exists(select 1 from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id where mp.match_id=new.id and cm.clan_id=b.challenger_clan_id)
+  if exists(select 1 from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id where mp.match_id=new.id and cm.clan_id=b.challenger_clan_id)
    and exists(select 1 from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id where mp.match_id=new.id and cm.clan_id=b.opponent_clan_id) then
     for c in select cm.clan_id,coalesce(sum(mp.score),0)::integer points
       from public.match_players mp join public.clan_members cm on cm.user_id=mp.user_id
@@ -951,7 +945,6 @@ begin
       end if;
     end loop;
    end if;
-  end if;
  end loop;
  update public.clan_battles set status='completed' where status='active' and ends_at<=clock_timestamp();
  return new;
