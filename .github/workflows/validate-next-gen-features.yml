@@ -18,6 +18,7 @@ jobs:
         run: |
           node --check next-gen-features.js
           node --check android-app/app/src/main/assets/next-gen-features.js
+          node --check --input-type=module < cloud-features.js
       - name: Verify web and Android feature bundles match
         run: cmp next-gen-features.js android-app/app/src/main/assets/next-gen-features.js
       - name: Verify approved cover is unchanged
