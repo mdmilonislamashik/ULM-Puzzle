@@ -1,0 +1,19 @@
+{
+  "name": "ULM PUZZLE",
+  "short_name": "ULM Puzzle",
+  "description": "Unlimited 3D block puzzle battle",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080d1b",
+  "theme_color": "#080d1b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
