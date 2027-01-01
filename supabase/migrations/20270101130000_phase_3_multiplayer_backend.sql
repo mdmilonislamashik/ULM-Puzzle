@@ -42,7 +42,10 @@ begin
  delete from public.matchmaking_queue where status='waiting' and queued_at < v_now-interval '90 seconds';
  select * into v_waiter from public.matchmaking_queue where user_id=v_user for update;
  if found and v_waiter.status='matched' and v_waiter.match_id is not null then
-   return jsonb_build_object('status','matched','match_id',v_waiter.match_id,'player_id',v_waiter.player_id,'host',exists(select 1 from public.matches where id=v_waiter.match_id and created_by=v_user));
+   if exists(select 1 from public.matches where id=v_waiter.match_id and status in ('waiting','running')) then
+     return jsonb_build_object('status','matched','match_id',v_waiter.match_id,'player_id',v_waiter.player_id,'host',exists(select 1 from public.matches where id=v_waiter.match_id and created_by=v_user));
+   end if;
+   delete from public.matchmaking_queue where user_id=v_user;
  end if;
  select * into v_waiter from public.matchmaking_queue
  where status='waiting' and user_id<>v_user and queued_at>=v_now-interval '90 seconds'
@@ -147,6 +150,11 @@ declare v_user uuid:=auth.uid(); v_status text;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
  if p_action not in ('accept','reject','block','unblock','remove') then raise exception 'Invalid action'; end if;
+ if p_action='unblock' then
+   delete from public.player_friendships where id=p_friendship_id and status='blocked' and (requester_id=v_user or addressee_id=v_user);
+   if not found then raise exception 'Blocked player not found'; end if;
+   return jsonb_build_object('status','unblocked');
+ end if;
  if p_action='reject' or p_action='remove' then
    delete from public.player_friendships where id=p_friendship_id
     and (requester_id=v_user or addressee_id=v_user);
@@ -180,21 +188,21 @@ begin
 end $$;
 
 create or replace function public.join_matchmaking(p_display_name text default 'Player')
-returns jsonb language sql security invoker set search_path='' as $$ select private.join_matchmaking(p_display_name); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.join_matchmaking(p_display_name); $$;
 create or replace function public.leave_matchmaking()
-returns jsonb language sql security invoker set search_path='' as $$ select private.leave_matchmaking(); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.leave_matchmaking(); $$;
 create or replace function public.get_matchmaking_status()
-returns jsonb language sql security invoker set search_path='' as $$ select private.get_matchmaking_status(); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.get_matchmaking_status(); $$;
 create or replace function public.get_my_player_tag()
-returns jsonb language sql security invoker set search_path='' as $$ select private.get_my_player_tag(); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.get_my_player_tag(); $$;
 create or replace function public.search_players(p_query text)
-returns jsonb language sql security invoker set search_path='' as $$ select private.search_players(p_query); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.search_players(p_query); $$;
 create or replace function public.send_friend_request(p_player_tag text)
-returns jsonb language sql security invoker set search_path='' as $$ select private.send_friend_request(p_player_tag); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.send_friend_request(p_player_tag); $$;
 create or replace function public.respond_friend_request(p_friendship_id uuid,p_action text)
-returns jsonb language sql security invoker set search_path='' as $$ select private.respond_friend_request(p_friendship_id,p_action); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.respond_friend_request(p_friendship_id,p_action); $$;
 create or replace function public.list_my_friends()
-returns jsonb language sql security invoker set search_path='' as $$ select private.list_my_friends(); $$;
+returns jsonb language sql security definer set search_path='' as $$ select private.list_my_friends(); $$;
 
 revoke all on function private.join_matchmaking(text),private.leave_matchmaking(),private.get_matchmaking_status(),
  private.get_my_player_tag(),private.search_players(text),private.send_friend_request(text),
