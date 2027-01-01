@@ -3,6 +3,7 @@ name: Build ULM Puzzle APK v10.9 (Offline and Online)
 on:
   push:
     branches:
+      - main
       - build/android-apk-v10
       - build/offline-online-apk-v10.9
     paths:
