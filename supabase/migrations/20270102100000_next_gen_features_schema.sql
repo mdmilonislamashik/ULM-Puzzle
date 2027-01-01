@@ -204,6 +204,8 @@ drop policy if exists clan_invites_read on public.clan_invites;
 create policy clan_invites_read on public.clan_invites for select to authenticated using(inviter_id=(select auth.uid()) or invitee_id=(select auth.uid()));
 drop policy if exists clan_invites_create on public.clan_invites;
 create policy clan_invites_create on public.clan_invites for insert to authenticated with check(inviter_id=(select auth.uid()) and exists(select 1 from public.clan_members m where m.clan_id=clan_invites.clan_id and m.user_id=(select auth.uid()) and m.role in ('owner','officer')));
+drop policy if exists clan_invites_respond on public.clan_invites;
+create policy clan_invites_respond on public.clan_invites for update to authenticated using(invitee_id=(select auth.uid()) and status='pending') with check(invitee_id=(select auth.uid()) and status in ('accepted','rejected'));
 drop policy if exists guild_missions_read on public.guild_missions;
 create policy guild_missions_read on public.guild_missions for select to authenticated using(exists(select 1 from public.clan_members m where m.clan_id=guild_missions.clan_id and m.user_id=(select auth.uid())));
 drop policy if exists guild_missions_create on public.guild_missions;
