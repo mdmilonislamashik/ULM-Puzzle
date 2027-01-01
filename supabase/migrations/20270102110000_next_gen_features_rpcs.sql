@@ -167,7 +167,7 @@ returns jsonb language plpgsql security definer set search_path=''
 as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
- if jsonb_typeof(p_settings)<>'object' or pg_column_size(p_settings)>4096 then raise exception 'Invalid settings'; end if;
+ if p_settings is null or jsonb_typeof(p_settings)<>'object' or pg_column_size(p_settings)>4096 then raise exception 'Invalid settings'; end if;
  insert into public.player_game_settings(user_id,settings) values(auth.uid(),p_settings)
  on conflict(user_id) do update set settings=excluded.settings,updated_at=clock_timestamp();
  return jsonb_build_object('saved',true);
@@ -183,7 +183,7 @@ begin
  select last_login_date,login_streak into v_prev,v_streak from public.player_feature_wallet where user_id=v_user for update;
  if v_prev=v_day then return jsonb_build_object('claimed',false,'already_claimed',true,'streak',v_streak); end if;
  v_streak:=case when v_prev=v_day-1 then least(30,v_streak+1) else 1 end;
- v_reward:=case when v_streak%7=0 then 100 else 10+least(v_streak,30)*2 end;
+ v_reward:=case when v_streak=30 then 500 when v_streak=14 then 200 when v_streak=7 then 100 when v_streak%7=0 then 150 else 10+least(v_streak,30)*2 end;
  insert into public.player_daily_login_claims(user_id,claim_date,streak_day,coins) values(v_user,v_day,v_streak,v_reward);
  update public.player_feature_wallet set coins=coins+v_reward,login_streak=v_streak,last_login_date=v_day,updated_at=clock_timestamp() where user_id=v_user;
  return jsonb_build_object('claimed',true,'streak',v_streak,'coins',v_reward,'total_coins',(select coins from public.player_feature_wallet where user_id=v_user));
@@ -408,6 +408,7 @@ begin
  if char_length(v_message) not between 1 and 48 then raise exception 'Message must be 1-48 characters'; end if;
  if p_kind='quick' and v_message not in ('Good game!','Nice move!','Well played!','Good luck!','Thanks!','তুমি ভালো খেলেছ!','শুভকামনা!','ধন্যবাদ!') then raise exception 'Quick chat phrase is not allowed'; end if;
  if p_kind='emoji' and v_message not in ('👍','👏','🔥','😂','😮','❤️','😎','🎉') then raise exception 'Emoji is not allowed'; end if;
+ if not exists(select 1 from public.matches where id=p_match_id and status='running') then raise exception 'Chat is available only during a live match'; end if;
  if not exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid()) and not exists(select 1 from public.match_spectators where match_id=p_match_id and user_id=auth.uid()) then raise exception 'Not a match participant'; end if;
  if exists(select 1 from public.match_chat_messages where match_id=p_match_id and user_id=auth.uid() and created_at>clock_timestamp()-interval '1500 milliseconds') then raise exception 'Please slow down'; end if;
  insert into public.match_chat_messages(match_id,user_id,message_kind,message) values(p_match_id,auth.uid(),p_kind,v_message) returning id into v_id;
