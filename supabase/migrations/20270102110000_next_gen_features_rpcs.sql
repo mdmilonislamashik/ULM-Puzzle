@@ -204,7 +204,7 @@ end $$;
 
 create or replace function public.create_daily_match(p_display_name text default 'Player')
 returns jsonb language plpgsql security definer set search_path=''
-as $
+as $$
 declare v jsonb; v_match uuid; v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date;
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -212,11 +212,11 @@ begin
  v:=public.create_match(p_display_name,2);v_match:=(v->>'match_id')::uuid;
  update public.matches set match_type='daily',daily_puzzle_date=v_day where id=v_match;
  return v||jsonb_build_object('match_type','daily','puzzle_date',v_day);
-end $;
+end $$;
 
 create or replace function public.claim_daily_puzzle(p_match_id uuid)
 returns jsonb language plpgsql security definer set search_path=''
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_score integer; v_reward integer:=25;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -232,7 +232,7 @@ begin
  insert into public.player_feature_wallet(user_id,coins) values(v_user,v_reward)
  on conflict(user_id) do update set coins=player_feature_wallet.coins+v_reward,updated_at=clock_timestamp();
  return jsonb_build_object('claimed',true,'coins',v_reward,'score',v_score);
-end $;
+end $$;
 
 create or replace function public.create_clan(p_tag text,p_name text,p_description text default '')
 returns jsonb language plpgsql security definer set search_path=''
