@@ -1,0 +1,42 @@
+name: Validate Next Gen database migrations
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/20-next-gen-game-features]
+jobs:
+  postgres-migration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ulm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ulm_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Bootstrap existing ULM schema dependencies
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f tests/next-gen-schema-bootstrap.sql
+      - name: Apply next-generation migrations to clean PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102100000_next_gen_features_schema.sql
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270102110000_next_gen_features_rpcs.sql
+      - name: Verify required secure RPCs and triggers
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select to_regprocedure('public.create_ranked_match(text)'), to_regprocedure('public.create_clan(text,text,text)'), to_regprocedure('public.create_custom_room(text,text,text,integer)'), to_regprocedure('public.send_match_chat(uuid,text,text)'), to_regprocedure('public.claim_daily_login()'), to_regprocedure('public.get_match_replay(uuid)')"
+          psql -h localhost -U postgres -d ulm_test -v ON_ERROR_STOP=1 -c "select count(*) >= 5 from pg_trigger where not tgisinternal and tgname like 'ulp_%'"
