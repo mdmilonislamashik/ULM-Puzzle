@@ -774,3 +774,10 @@ begin
  select to_jsonb(s) into v from public.player_ranked_stats s where s.season_id=v_season and s.user_id=auth.uid();
  return jsonb_build_object('season_id',v_season,'stats',coalesce(v,'{}'::jsonb));
 end $$;
+
+do $$ begin alter publication supabase_realtime add table public.player_boards;
+exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.match_players;
+exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.matches;
+exception when duplicate_object then null; when undefined_object then null; when insufficient_privilege then null; end $$;
