@@ -83,6 +83,13 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String host = request.getUrl().getHost();
+                String path = request.getUrl().getPath();
+                // A root-relative return from Multiplayer must resolve to the bundled game entry,
+                // not to the empty AssetsPathHandler path (which produces ERR_INVALID_RESPONSE).
+                if ("appassets.androidplatform.net".equals(host) && (path == null || path.isEmpty() || "/".equals(path))) {
+                    view.loadUrl(GAME_URL);
+                    return true;
+                }
                 return host == null || !(host.equals("appassets.androidplatform.net") || host.equals("ulm-puzzle.vercel.app") || host.endsWith(".vercel.app"));
             }
         });
