@@ -1,0 +1,492 @@
+-- ULM Puzzle Next Gen backend RPCs v2. Additive only; no existing player save or cover data is modified.
+alter table public.matches
+  add column if not exists match_type text not null default 'standard'
+    check (match_type in ('standard','ranked','daily','custom','tournament')),
+  add column if not exists daily_puzzle_date date,
+  add column if not exists private_tournament_id uuid references public.private_tournaments(id) on delete set null,
+  add column if not exists allow_spectators boolean not null default true;
+
+create table if not exists public.player_feature_wallet (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ coins bigint not null default 0 check(coins>=0),
+ login_streak integer not null default 0 check(login_streak>=0),
+ last_login_date date,
+ updated_at timestamptz not null default now()
+);
+create table if not exists public.player_daily_login_claims (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ claim_date date not null,
+ streak_day integer not null check(streak_day between 1 and 30),
+ coins integer not null check(coins>=0),
+ created_at timestamptz not null default now(),
+ primary key(user_id,claim_date)
+);
+create table if not exists public.player_game_settings (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ settings jsonb not null default '{}'::jsonb,
+ updated_at timestamptz not null default now()
+);
+create table if not exists public.ranked_match_results (
+ match_id uuid primary key references public.matches(id) on delete cascade,
+ season_id uuid not null references public.ranked_seasons(id),
+ winner_user_id uuid not null references auth.users(id),
+ created_at timestamptz not null default now()
+);
+create table if not exists public.private_tournament_matches (
+ tournament_id uuid not null references public.private_tournaments(id) on delete cascade,
+ match_id uuid not null unique references public.matches(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(tournament_id,match_id)
+);
+create table if not exists public.guild_mission_contributions (
+ mission_id uuid not null references public.guild_missions(id) on delete cascade,
+ match_id uuid not null references public.matches(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ contribution integer not null check(contribution>0),
+ created_at timestamptz not null default now(),
+ primary key(mission_id,match_id,user_id)
+);
+create index if not exists matches_type_status_idx on public.matches(match_type,status,completed_at desc);
+create index if not exists private_tournament_entries_user_idx on public.private_tournament_entries(user_id,tournament_id);
+create index if not exists chat_match_created_idx on public.match_chat_messages(match_id,created_at desc);
+
+alter table public.player_feature_wallet enable row level security;
+alter table public.player_daily_login_claims enable row level security;
+alter table public.player_game_settings enable row level security;
+alter table public.ranked_match_results enable row level security;
+alter table public.private_tournament_matches enable row level security;
+alter table public.guild_mission_contributions enable row level security;
+
+drop policy if exists feature_wallet_self_read on public.player_feature_wallet;
+create policy feature_wallet_self_read on public.player_feature_wallet for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists daily_login_self_read on public.player_daily_login_claims;
+create policy daily_login_self_read on public.player_daily_login_claims for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists game_settings_self on public.player_game_settings;
+create policy game_settings_self on public.player_game_settings for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists ranked_results_read on public.ranked_match_results;
+create policy ranked_results_read on public.ranked_match_results for select to authenticated using(exists(select 1 from public.match_players p where p.match_id=ranked_match_results.match_id and p.user_id=(select auth.uid())));
+drop policy if exists private_tournament_matches_read on public.private_tournament_matches;
+create policy private_tournament_matches_read on public.private_tournament_matches for select to authenticated using(public.ulp_is_private_tournament_member(tournament_id));
+drop policy if exists guild_contributions_read on public.guild_mission_contributions;
+create policy guild_contributions_read on public.guild_mission_contributions for select to authenticated using(exists(select 1 from public.clan_members cm join public.guild_missions gm on gm.clan_id=cm.clan_id where gm.id=guild_mission_contributions.mission_id and cm.user_id=(select auth.uid())));
+
+revoke insert,update,delete on public.player_feature_wallet,public.player_daily_login_claims,public.player_game_settings,public.ranked_match_results,public.private_tournament_matches,public.guild_mission_contributions from anon,authenticated;
+
+create or replace function public.ulp_current_ranked_season()
+returns uuid language plpgsql security definer set search_path=''
+as $$
+declare v_start timestamptz; v_end timestamptz; v_id uuid; v_key text;
+begin
+ v_start:=date_trunc('month',clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+ v_end:=v_start+interval '1 month'; v_key:=to_char(v_start at time zone 'UTC','YYYY-MM');
+ update public.ranked_seasons set status='finished' where status='active' and ends_at<=clock_timestamp();
+ insert into public.ranked_seasons(season_key,title,starts_at,ends_at,status)
+ values(v_key,'Ranked Season '||v_key,v_start,v_end,'active')
+ on conflict(season_key) do update set status=case when ranked_seasons.ends_at>clock_timestamp() then 'active' else 'finished' end
+ returning id into v_id;
+ return v_id;
+end $$;
+
+create or replace function public.create_ranked_match(p_display_name text default 'Player')
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v jsonb; v_id uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ perform public.ulp_current_ranked_season();
+ v:=public.create_match(p_display_name,2); v_id:=(v->>'match_id')::uuid;
+ update public.matches set match_type='ranked',allow_spectators=true where id=v_id;
+ return v||jsonb_build_object('match_type','ranked');
+end $$;
+
+create or replace function public.record_ranked_result(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_match public.matches%rowtype; v_season uuid; v_winner uuid; v_count integer; v_user uuid:=auth.uid();
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ select * into v_match from public.matches where id=p_match_id for update;
+ if not found or v_match.match_type<>'ranked' then raise exception 'Ranked match not found'; end if;
+ if v_match.status<>'completed' then raise exception 'Match is not completed'; end if;
+ if not exists(select 1 from public.match_players where match_id=p_match_id and user_id=v_user) then raise exception 'Not a participant'; end if;
+ if exists(select 1 from public.ranked_match_results where match_id=p_match_id) then
+   return jsonb_build_object('status','already_recorded');
+ end if;
+ select count(*) into v_count from public.match_players where match_id=p_match_id;
+ if v_count<>2 then raise exception 'Ranked matches require exactly two players'; end if;
+ select user_id into v_winner from public.match_players where id=v_match.winner_player_id;
+ if v_winner is null then raise exception 'Winner could not be verified'; end if;
+ v_season:=public.ulp_current_ranked_season();
+ insert into public.ranked_match_results(match_id,season_id,winner_user_id) values(p_match_id,v_season,v_winner);
+ insert into public.player_ranked_stats(season_id,user_id,rating,tier,matches_played,wins)
+ select v_season,p.user_id,case when p.user_id=v_winner then 25 else 0 end,
+   case when p.user_id=v_winner then 'Bronze' else 'Bronze' end,1,case when p.user_id=v_winner then 1 else 0 end
+ from public.match_players p where p.match_id=p_match_id
+ on conflict(season_id,user_id) do update set
+ rating=greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end),
+ matches_played=player_ranked_stats.matches_played+1,
+ wins=player_ranked_stats.wins+excluded.wins,
+ tier=case
+  when greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end)>=1800 then 'Champion'
+  when greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end)>=1400 then 'Diamond'
+  when greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end)>=1050 then 'Platinum'
+  when greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end)>=700 then 'Gold'
+  when greatest(0,player_ranked_stats.rating+case when excluded.wins=1 then 25 else -15 end)>=350 then 'Silver'
+  else 'Bronze' end,
+ updated_at=clock_timestamp();
+ return jsonb_build_object('status','recorded','season_id',v_season,'winner_user_id',v_winner);
+end $$;
+
+create or replace function public.get_ranked_leaderboard(p_limit integer default 50)
+returns jsonb language sql stable security definer set search_path=''
+as $$
+ select coalesce(jsonb_agg(to_jsonb(x)),'[]'::jsonb) from (
+  select s.user_id,coalesce(p.display_name,'Player') display_name,coalesce(p.avatar_emoji,'🧩') avatar_emoji,
+         s.rating,s.tier,s.matches_played,s.wins
+  from public.player_ranked_stats s left join public.player_profiles p on p.user_id=s.user_id
+  where s.season_id=public.ulp_current_ranked_season()
+  order by s.rating desc,s.wins desc,s.updated_at asc limit greatest(1,least(p_limit,100))
+ ) x
+$$;
+
+create or replace function public.save_player_cosmetics(p_frame text,p_banner text,p_name_color text,p_title text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_frame text:=coalesce(p_frame,'default'); v_banner text:=coalesce(p_banner,'nebula'); v_color text:=coalesce(p_name_color,'#ffffff'); v_title text:=left(coalesce(p_title,'Rookie'),24);
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if v_frame not in ('default','gold','neon','diamond') or v_banner not in ('nebula','ember','ocean') or v_color !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'Invalid cosmetic selection'; end if;
+ insert into public.player_cosmetics(user_id,avatar_frame,profile_banner,name_color,player_title)
+ values(v_user,v_frame,v_banner,v_color,v_title)
+ on conflict(user_id) do update set avatar_frame=excluded.avatar_frame,profile_banner=excluded.profile_banner,name_color=excluded.name_color,player_title=excluded.player_title,updated_at=clock_timestamp();
+ return jsonb_build_object('saved',true);
+end $$;
+
+create or replace function public.save_game_settings(p_settings jsonb)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if jsonb_typeof(p_settings)<>'object' or pg_column_size(p_settings)>4096 then raise exception 'Invalid settings'; end if;
+ insert into public.player_game_settings(user_id,settings) values(auth.uid(),p_settings)
+ on conflict(user_id) do update set settings=excluded.settings,updated_at=clock_timestamp();
+ return jsonb_build_object('saved',true);
+end $$;
+
+create or replace function public.claim_daily_login()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_prev date; v_streak integer; v_reward integer;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ insert into public.player_feature_wallet(user_id) values(v_user) on conflict do nothing;
+ select last_login_date,login_streak into v_prev,v_streak from public.player_feature_wallet where user_id=v_user for update;
+ if v_prev=v_day then return jsonb_build_object('claimed',false,'already_claimed',true,'streak',v_streak); end if;
+ v_streak:=case when v_prev=v_day-1 then least(30,v_streak+1) else 1 end;
+ v_reward:=case when v_streak%7=0 then 100 else 10+least(v_streak,30)*2 end;
+ insert into public.player_daily_login_claims(user_id,claim_date,streak_day,coins) values(v_user,v_day,v_streak,v_reward);
+ update public.player_feature_wallet set coins=coins+v_reward,login_streak=v_streak,last_login_date=v_day,updated_at=clock_timestamp() where user_id=v_user;
+ return jsonb_build_object('claimed',true,'streak',v_streak,'coins',v_reward,'total_coins',(select coins from public.player_feature_wallet where user_id=v_user));
+end $$;
+
+create or replace function public.get_daily_puzzle()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_seed bigint;
+begin
+ insert into public.daily_puzzles(puzzle_date,puzzle_seed,difficulty,reward_coins)
+ values(v_day,('x'||substr(md5(v_day::text||'ULM-PUZZLE-DAILY'),1,15))::bit(60)::bigint,
+   case when extract(day from v_day)::integer%3=0 then 'hard' when extract(day from v_day)::integer%3=1 then 'easy' else 'normal' end,25)
+ on conflict(puzzle_date) do nothing;
+ select puzzle_seed into v_seed from public.daily_puzzles where puzzle_date=v_day;
+ return jsonb_build_object('date',v_day,'seed',v_seed,'reward_coins',25);
+end $$;
+
+create or replace function public.claim_daily_puzzle(p_score integer)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_day date:=(clock_timestamp() at time zone 'Asia/Dhaka')::date; v_reward integer;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if p_score<0 or p_score>500 then raise exception 'Invalid score'; end if;
+ perform public.get_daily_puzzle();
+ insert into public.daily_puzzle_completions(puzzle_date,user_id,score,reward_claimed)
+ values(v_day,v_user,p_score,false) on conflict(puzzle_date,user_id) do nothing;
+ if not found then return jsonb_build_object('claimed',false,'already_completed',true); end if;
+ update public.daily_puzzle_completions set reward_claimed=true where puzzle_date=v_day and user_id=v_user;
+ insert into public.player_feature_wallet(user_id,coins) values(v_user,25)
+ on conflict(user_id) do update set coins=player_feature_wallet.coins+25,updated_at=clock_timestamp();
+ return jsonb_build_object('claimed',true,'coins',25);
+end $$;
+
+create or replace function public.create_clan(p_tag text,p_name text,p_description text default '')
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_id uuid; v_tag text:=upper(regexp_replace(coalesce(p_tag,''),'[^A-Za-z0-9]','','g'));
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if char_length(v_tag) not between 3 and 6 or char_length(btrim(p_name)) not between 3 and 24 then raise exception 'Clan tag must be 3-6 chars and name 3-24 chars'; end if;
+ if exists(select 1 from public.clan_members where user_id=v_user) then raise exception 'Leave your current clan first'; end if;
+ insert into public.clans(clan_tag,name,description,owner_id) values(v_tag,left(btrim(p_name),24),left(coalesce(p_description,''),180),v_user) returning id into v_id;
+ return jsonb_build_object('clan_id',v_id,'clan_tag',v_tag);
+end $$;
+
+create or replace function public.invite_clan_member(p_clan_id uuid,p_invitee uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_id uuid;
+begin
+ if v_user is null or p_invitee=v_user then raise exception 'Invalid invite'; end if;
+ if not exists(select 1 from public.clan_members where clan_id=p_clan_id and user_id=v_user and role in ('owner','officer')) then raise exception 'Only clan officers can invite'; end if;
+ if exists(select 1 from public.clan_members where user_id=p_invitee) then raise exception 'Player already belongs to a clan'; end if;
+ insert into public.clan_invites(clan_id,inviter_id,invitee_id) values(p_clan_id,v_user,p_invitee)
+ on conflict(clan_id,invitee_id) do update set inviter_id=excluded.inviter_id,status='pending',created_at=clock_timestamp()
+ returning id into v_id;
+ insert into public.player_notifications(user_id,kind,title,body,payload)
+ values(p_invitee,'match_invite','Clan invitation','You have a new clan invitation',jsonb_build_object('clan_id',p_clan_id,'invite_id',v_id));
+ return jsonb_build_object('invite_id',v_id);
+end $$;
+
+create or replace function public.respond_clan_invite(p_invite_id uuid,p_accept boolean)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_inv public.clan_invites%rowtype;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ select * into v_inv from public.clan_invites where id=p_invite_id and invitee_id=auth.uid() for update;
+ if not found or v_inv.status<>'pending' then raise exception 'Invite not found or expired'; end if;
+ if p_accept and exists(select 1 from public.clan_members where user_id=auth.uid()) then raise exception 'Leave your current clan first'; end if;
+ update public.clan_invites set status=case when p_accept then 'accepted' else 'rejected' end where id=p_invite_id;
+ if p_accept then insert into public.clan_members(clan_id,user_id,role) values(v_inv.clan_id,auth.uid(),'member'); end if;
+ return jsonb_build_object('accepted',p_accept,'clan_id',v_inv.clan_id);
+end $$;
+
+create or replace function public.leave_clan(p_clan_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_user uuid:=auth.uid(); v_role text; v_successor uuid;
+begin
+ select role into v_role from public.clan_members where clan_id=p_clan_id and user_id=v_user for update;
+ if not found then raise exception 'You are not in this clan'; end if;
+ if v_role='owner' then
+   select user_id into v_successor from public.clan_members where clan_id=p_clan_id and user_id<>v_user order by joined_at limit 1;
+   if v_successor is null then delete from public.clans where id=p_clan_id; return jsonb_build_object('deleted',true); end if;
+   update public.clan_members set role='owner' where clan_id=p_clan_id and user_id=v_successor;
+   update public.clans set owner_id=v_successor where id=p_clan_id;
+ end if;
+ delete from public.clan_members where clan_id=p_clan_id and user_id=v_user;
+ return jsonb_build_object('left',true);
+end $$;
+
+create or replace function public.create_guild_mission(p_clan_id uuid,p_title text,p_goal integer,p_reward integer,p_ends_at timestamptz)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_id uuid;
+begin
+ if not exists(select 1 from public.clan_members where clan_id=p_clan_id and user_id=auth.uid() and role in ('owner','officer')) then raise exception 'Officer access required'; end if;
+ if p_goal not between 1 and 100000 or p_reward not between 0 and 5000 or p_ends_at<=clock_timestamp() or p_ends_at>clock_timestamp()+interval '30 days' then raise exception 'Invalid mission parameters'; end if;
+ insert into public.guild_missions(clan_id,title,goal,reward_coins,ends_at,created_by)
+ values(p_clan_id,left(btrim(p_title),60),p_goal,p_reward,p_ends_at,auth.uid()) returning id into v_id;
+ return jsonb_build_object('mission_id',v_id);
+end $$;
+
+create or replace function public.create_custom_room(p_display_name text,p_title text,p_password text,p_max_players integer default 2)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_match jsonb; v_match_id uuid; v_room uuid; v_code text;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if p_max_players not between 2 and 8 or char_length(coalesce(p_password,'')) not between 0 and 32 then raise exception 'Invalid room settings'; end if;
+ v_match:=public.create_match(p_display_name,p_max_players); v_match_id:=(v_match->>'match_id')::uuid;
+ update public.matches set match_type='custom' where id=v_match_id;
+ v_code:=upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
+ insert into public.custom_game_rooms(room_code,host_id,title,password_hash,max_players,match_id)
+ values(v_code,auth.uid(),left(coalesce(p_title,'Private Room'),32),case when coalesce(p_password,'')='' then null else extensions.crypt(p_password,extensions.gen_salt('bf')) end,p_max_players,v_match_id)
+ returning id into v_room;
+ insert into public.custom_room_members(room_id,user_id) values(v_room,auth.uid());
+ return jsonb_build_object('room_id',v_room,'room_code',v_code,'match_id',v_match_id,'player_id',v_match->>'player_id');
+end $$;
+
+create or replace function public.join_custom_room(p_room_code text,p_password text,p_display_name text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_room public.custom_game_rooms%rowtype; v_count integer; v_join jsonb;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ select * into v_room from public.custom_game_rooms where room_code=upper(btrim(p_room_code)) for update;
+ if not found or v_room.status<>'open' or v_room.expires_at<=clock_timestamp() then raise exception 'Room is closed or expired'; end if;
+ if v_room.password_hash is not null and extensions.crypt(coalesce(p_password,''),v_room.password_hash)<>v_room.password_hash then raise exception 'Incorrect room password'; end if;
+ select count(*) into v_count from public.custom_room_members where room_id=v_room.id;
+ if v_count>=v_room.max_players then raise exception 'Room is full'; end if;
+ v_join:=public.join_match(v_room.match_id,p_display_name);
+ insert into public.custom_room_members(room_id,user_id) values(v_room.id,auth.uid()) on conflict do nothing;
+ return v_join||jsonb_build_object('room_id',v_room.id,'room_code',v_room.room_code);
+end $$;
+
+create or replace function public.create_private_tournament(p_title text,p_max_players integer,p_starts_at timestamptz,p_ends_at timestamptz,p_clan_id uuid default null)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_id uuid; v_code text;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if p_max_players not between 2 and 64 or p_starts_at<clock_timestamp() or p_ends_at<=p_starts_at then raise exception 'Invalid tournament schedule'; end if;
+ if p_clan_id is not null and not exists(select 1 from public.clan_members where clan_id=p_clan_id and user_id=auth.uid()) then raise exception 'Clan membership required'; end if;
+ v_code:=upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
+ insert into public.private_tournaments(owner_id,clan_id,title,invite_code,max_players,starts_at,ends_at,status)
+ values(auth.uid(),p_clan_id,left(btrim(p_title),48),v_code,p_max_players,p_starts_at,p_ends_at,'open') returning id into v_id;
+ insert into public.private_tournament_entries(tournament_id,user_id) values(v_id,auth.uid());
+ return jsonb_build_object('tournament_id',v_id,'invite_code',v_code);
+end $$;
+
+create or replace function public.join_private_tournament(p_invite_code text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_t public.private_tournaments%rowtype; v_count integer;
+begin
+ select * into v_t from public.private_tournaments where invite_code=upper(btrim(p_invite_code)) for update;
+ if not found or v_t.status not in ('open','scheduled') or v_t.ends_at<=clock_timestamp() then raise exception 'Tournament not open'; end if;
+ if v_t.clan_id is not null and not exists(select 1 from public.clan_members where clan_id=v_t.clan_id and user_id=auth.uid()) then raise exception 'This tournament is for clan members'; end if;
+ select count(*) into v_count from public.private_tournament_entries where tournament_id=v_t.id;
+ if v_count>=v_t.max_players then raise exception 'Tournament is full'; end if;
+ insert into public.private_tournament_entries(tournament_id,user_id) values(v_t.id,auth.uid()) on conflict do nothing;
+ return jsonb_build_object('tournament_id',v_t.id,'joined',true);
+end $$;
+
+create or replace function public.create_private_tournament_match(p_tournament_id uuid,p_display_name text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_t public.private_tournaments%rowtype; v_match jsonb; v_mid uuid;
+begin
+ select * into v_t from public.private_tournaments where id=p_tournament_id for update;
+ if not found or v_t.owner_id<>auth.uid() then raise exception 'Tournament owner access required'; end if;
+ if clock_timestamp()<v_t.starts_at or clock_timestamp()>=v_t.ends_at then raise exception 'Tournament is outside its scheduled window'; end if;
+ if v_t.status not in ('open','running') then raise exception 'Tournament is closed'; end if;
+ v_match:=public.create_match(p_display_name,least(8,v_t.max_players));v_mid:=(v_match->>'match_id')::uuid;
+ update public.matches set match_type='tournament',private_tournament_id=p_tournament_id where id=v_mid;
+ insert into public.private_tournament_matches(tournament_id,match_id) values(p_tournament_id,v_mid);
+ update public.private_tournaments set status='running' where id=p_tournament_id;
+ return v_match||jsonb_build_object('tournament_id',p_tournament_id);
+end $$;
+
+create or replace function public.join_match_spectator(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid()) then raise exception 'Players cannot spectate their own match'; end if;
+ if not exists(select 1 from public.matches where id=p_match_id and status='running' and allow_spectators) then raise exception 'Match is not open to spectators'; end if;
+ insert into public.match_spectators(match_id,user_id) values(p_match_id,auth.uid()) on conflict do nothing;
+ return jsonb_build_object('joined',true,'match_id',p_match_id);
+end $$;
+
+create or replace function public.leave_match_spectator(p_match_id uuid)
+returns jsonb language plpgsql security definer set search_path=''
+as $$ begin delete from public.match_spectators where match_id=p_match_id and user_id=auth.uid(); return jsonb_build_object('left',true); end $$;
+
+create or replace function public.send_match_chat(p_match_id uuid,p_kind text,p_message text)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_message text:=btrim(coalesce(p_message,'')); v_id bigint;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if p_kind not in ('quick','emoji') then raise exception 'Invalid chat type'; end if;
+ if char_length(v_message) not between 1 and 48 then raise exception 'Message must be 1-48 characters'; end if;
+ if p_kind='quick' and v_message not in ('Good game!','Nice move!','Well played!','Good luck!','Thanks!','তুমি ভালো খেলেছ!','শুভকামনা!','ধন্যবাদ!') then raise exception 'Quick chat phrase is not allowed'; end if;
+ if p_kind='emoji' and v_message not in ('👍','👏','🔥','😂','😮','❤️','😎','🎉') then raise exception 'Emoji is not allowed'; end if;
+ if not exists(select 1 from public.match_players where match_id=p_match_id and user_id=auth.uid()) and not exists(select 1 from public.match_spectators where match_id=p_match_id and user_id=auth.uid()) then raise exception 'Not a match participant'; end if;
+ if exists(select 1 from public.match_chat_messages where match_id=p_match_id and user_id=auth.uid() and created_at>clock_timestamp()-interval '1500 milliseconds') then raise exception 'Please slow down'; end if;
+ insert into public.match_chat_messages(match_id,user_id,message_kind,message) values(p_match_id,auth.uid(),p_kind,v_message) returning id into v_id;
+ return jsonb_build_object('message_id',v_id);
+end $$;
+
+create or replace function public.mark_notifications_read(p_notification_id uuid default null)
+returns integer language plpgsql security definer set search_path=''
+as $$
+declare v_count integer;
+begin
+ update public.player_notifications set is_read=true where user_id=auth.uid() and (p_notification_id is null or id=p_notification_id);
+ get diagnostics v_count=row_count; return v_count;
+end $$;
+
+create or replace function public.get_my_feature_wallet()
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v jsonb;
+begin
+ insert into public.player_feature_wallet(user_id) values(auth.uid()) on conflict do nothing;
+ select to_jsonb(w) into v from public.player_feature_wallet w where user_id=auth.uid();
+ return v;
+end $$;
+
+-- Record verified guild progress from completed matches, never from a client-supplied score.
+create or replace function public.ulp_apply_guild_mission_progress()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v record; v_lines integer;
+begin
+ if new.status<>'completed' or old.status='completed' then return new; end if;
+ for v in
+  select distinct cm.clan_id,cm.user_id,gm.id mission_id,gm.goal,gm.progress
+  from public.match_players mp
+  join public.clan_members cm on cm.user_id=mp.user_id
+  join public.guild_missions gm on gm.clan_id=cm.clan_id and gm.status='active' and gm.ends_at>clock_timestamp()
+  where mp.match_id=new.id
+ loop
+  select coalesce(sum(mm.lines_cleared),0)::integer into v_lines from public.match_moves mm
+   join public.match_players mp on mp.id=mm.match_player_id
+   where mm.match_id=new.id and mp.user_id=v.user_id;
+  if v_lines>0 then
+   insert into public.guild_mission_contributions(mission_id,match_id,user_id,contribution)
+   values(v.mission_id,new.id,v.user_id,v_lines) on conflict do nothing;
+   if found then
+    update public.guild_missions set progress=least(goal,progress+v_lines),
+      status=case when least(goal,progress+v_lines)>=goal then 'completed' else status end
+    where id=v.mission_id and status='active';
+   end if;
+  end if;
+ end loop;
+ return new;
+end $$;
+drop trigger if exists ulp_guild_mission_match_complete on public.matches;
+create trigger ulp_guild_mission_match_complete after update of status on public.matches
+for each row execute function public.ulp_apply_guild_mission_progress();
+
+-- Auto-capture the authoritative move log for real server matches.
+create or replace function public.ulp_capture_match_replay()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare v_replay jsonb; v_count integer;
+begin
+ if new.status<>'completed' or old.status='completed' then return new; end if;
+ select count(*) into v_count from public.match_moves where match_id=new.id;
+ select coalesce(jsonb_agg(jsonb_build_object('player_id',match_player_id,'shape',shape,'row',row_index,'col',col_index,'score_delta',score_delta,'lines',lines_cleared,'revision',board_revision,'at',created_at) order by created_at,id),'[]'::jsonb)
+ into v_replay from public.match_moves where match_id=new.id;
+ insert into public.match_replays(match_id,replay,move_count) values(new.id,v_replay,v_count)
+ on conflict(match_id) do update set replay=excluded.replay,move_count=excluded.move_count,created_at=clock_timestamp();
+ return new;
+end $$;
+drop trigger if exists ulp_capture_replay_after_match on public.matches;
+create trigger ulp_capture_replay_after_match after update of status on public.matches
+for each row execute function public.ulp_capture_match_replay();
+
+-- Restrict direct table writes; all mutations go through the checked RPCs above.
+revoke all on function public.create_ranked_match(text),public.record_ranked_result(uuid),public.get_ranked_leaderboard(integer),
+ public.save_player_cosmetics(text,text,text,text),public.save_game_settings(jsonb),public.claim_daily_login(),
+ public.get_daily_puzzle(),public.claim_daily_puzzle(integer),public.create_clan(text,text,text),
+ public.invite_clan_member(uuid,uuid),public.respond_clan_invite(uuid,boolean),public.leave_clan(uuid),
+ public.create_guild_mission(uuid,text,integer,integer,timestamptz),public.create_custom_room(text,text,text,integer),
+ public.join_custom_room(text,text,text),public.create_private_tournament(text,integer,timestamptz,timestamptz,uuid),
+ public.join_private_tournament(text),public.create_private_tournament_match(uuid,text),
+ public.join_match_spectator(uuid),public.leave_match_spectator(uuid),public.send_match_chat(uuid,text,text),
+ public.mark_notifications_read(uuid),public.get_my_feature_wallet()
+ from public,anon;
+grant execute on function public.create_ranked_match(text),public.record_ranked_result(uuid),public.get_ranked_leaderboard(integer),
+ public.save_player_cosmetics(text,text,text,text),public.save_game_settings(jsonb),public.claim_daily_login(),
+ public.get_daily_puzzle(),public.claim_daily_puzzle(integer),public.create_clan(text,text,text),
+ public.invite_clan_member(uuid,uuid),public.respond_clan_invite(uuid,boolean),public.leave_clan(uuid),
+ public.create_guild_mission(uuid,text,integer,integer,timestamptz),public.create_custom_room(text,text,text,integer),
+ public.join_custom_room(text,text,text),public.create_private_tournament(text,integer,timestamptz,timestamptz,uuid),
+ public.join_private_tournament(text),public.create_private_tournament_match(uuid,text),
+ public.join_match_spectator(uuid),public.leave_match_spectator(uuid),public.send_match_chat(uuid,text,text),
+ public.mark_notifications_read(uuid),public.get_my_feature_wallet()
+ to authenticated;
