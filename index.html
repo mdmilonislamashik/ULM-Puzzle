@@ -514,6 +514,63 @@ main{margin-inline:auto!important;left:auto!important;right:auto!important}
 .layout>.panel,.side>.panel{border-color:#344d70}.panel h3{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:1.55px;color:#d9e8ff}.panel h3 span{font-size:9px;letter-spacing:1px;color:#8da8d0}
 @media(max-width:650px){main{padding:10px}.head{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"brand brand brand" "home multi menu";gap:8px;padding:11px;margin-bottom:10px}.head .brand{grid-area:brand;padding-bottom:7px;border-bottom:1px solid #ffffff14}.head #home{grid-area:home}.head #multiplayer{grid-area:multi}.head #featuresOpen{grid-area:menu}.head>.btn{width:100%;min-width:0;padding:9px 5px;font-size:10px}.hero{padding:13px 12px;align-items:center}.level-nav{gap:5px}.level-nav .btn{flex:1;padding:8px 6px;font-size:9px}.timer{min-width:88px;padding:10px 8px}.stats{gap:6px}.stat{padding:9px 7px;text-align:center}.stat small{font-size:8px;letter-spacing:.8px}.stat strong{font-size:19px}}
 @media(max-width:370px){.hero{align-items:flex-start}.timer{min-width:78px}.timer b{font-size:22px}.level-nav .btn{font-size:8px}}
+
+/* 2027 mobile fit pass: keep all navigation controls on one row and fit the puzzle above the fold. */
+@media(max-width:650px){
+  .head{
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-template-areas:"brand brand brand brand" "home hub multi menu"!important;
+    gap:5px!important;
+    padding:6px 7px!important;
+    margin:0 0 4px!important;
+  }
+  .head .brand{grid-area:brand!important;padding:0 0 5px!important;margin:0!important}
+  .head #home{grid-area:home!important}
+  .head #multiplayer{grid-area:multi!important}
+  .head #featuresOpen{grid-area:menu!important}
+  .head>.btn:nth-child(3){grid-area:hub!important}
+  .head>.btn{
+    width:100%!important;min-width:0!important;min-height:29px!important;
+    padding:4px 2px!important;font-size:clamp(6px,1.8vw,8px)!important;
+    letter-spacing:0!important;white-space:nowrap!important;border-radius:8px!important;
+  }
+  .head .menu-label{display:inline!important}
+  .head .menu-icon{display:none!important}
+  .head .brand h1{font-size:clamp(13px,3.8vw,16px)!important}
+  .head .brand small{font-size:6px!important}
+  .layout{
+    flex:1 1 0!important;min-height:0!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr) auto!important;
+    align-content:stretch!important;align-items:stretch!important;
+    gap:4px!important;
+  }
+  .layout>.panel:first-child{
+    min-height:0!important;height:auto!important;flex:1 1 auto!important;
+    padding:5px 7px!important;justify-content:center!important;overflow:hidden!important;
+  }
+  .board{
+    width:min(100%,34dvh,360px)!important;
+    max-height:calc(100% - 38px)!important;
+    aspect-ratio:1!important;gap:2px!important;padding:3px!important;
+    flex:0 0 auto!important;
+  }
+  .panel h3{margin-bottom:3px!important}
+  .actions{margin-top:4px!important;gap:4px!important}
+  .actions button{min-height:24px!important;font-size:7px!important}
+  .side>.panel:first-child{padding:4px 7px!important}
+  .side>.panel:first-child h3{margin-bottom:3px!important}
+  .pieces{grid-template-rows:56px!important;gap:4px!important}
+  .piece{height:56px!important;min-height:56px!important;padding:2px!important}
+  .mini i{width:clamp(9px,2.2vw,13px)!important;height:clamp(9px,2.2vw,13px)!important}
+}
+@media(max-width:370px){
+  .head{gap:3px!important;padding:5px!important}
+  .head>.btn{font-size:6px!important;padding:3px 1px!important}
+  .board{width:min(100%,32dvh,330px)!important}
+}
+
 </style></head><body>
 <section class="cover" id="cover"><div class="cover-content"><div class="logo3d" aria-label="ULM Puzzle 3D logo"><i></i><i></i><i></i><i></i><b>✦</b></div><div class="cover-kicker">THE ULTIMATE BLOCK CHALLENGE</div><h1 class="cover-title"><span>ULM</span><strong>PUZZLE</strong></h1><p class="cover-sub">THINK FAST. BUILD SMART. WIN BIG.</p><div class="cover-rule"><span></span><b>3 MINUTE BLOCK BATTLE</b><span></span></div><button class="cover-play" id="play">▶ &nbsp; PLAY NOW</button><div class="cover-foot">SOLO PRACTICE · MULTIPLAYER ARENA</div></div><div class="cover-orb orb-one"></div><div class="cover-orb orb-two"></div></section><div class="home-loading" id="homeLoading" aria-live="polite"><div class="home-loading-card"><div class="home-spinner"></div><b>ULM PUZZLE ONLINE</b><small>Loading your game home…</small></div></div><div class="mode-picker" id="modePicker"><div class="mode-card"><div class="eyebrow">CHOOSE YOUR EXPERIENCE</div><h2>HOW DO YOU WANT TO PLAY?</h2><p>আপনার পছন্দের মোড নির্বাচন করুন। Offline-এ ইন্টারনেট লাগবে না। Online-এ Multiplayer ও Cloud সুবিধা ব্যবহার করতে পারবেন।</p><button class="mode-choice" id="offlineChoice"><b>📴 OFFLINE MODE</b><small>Play anywhere · Save progress on this device</small></button><button class="mode-choice online" id="onlineChoice"><b>🌐 ONLINE MODE</b><small>Multiplayer · Friends · Cloud features</small></button></div></div><main><header class="head"><div class="brand"><div class="logo" aria-label="Player avatar">🧩</div><div><h1>ULM <span style="color:#76eafa">Puzzle Online</span></h1><small>3D BLOCK BATTLE ARENA</small></div></div><button class="btn" id="home">⌂ HOME</button><button class="btn" id="multiplayer">⚔ MULTIPLAYER</button><button class="btn feature-open" id="featuresOpen" type="button" aria-label="Open game menu" aria-controls="featureHub" aria-haspopup="dialog" title="Open game menu"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-label">MENU</span></button></header>
 <div class="hero"><div><div class="eyebrow">SOLO • PRACTICE MODE</div><div class="level">LEVEL <span id="level">01</span></div><div class="levelmeta"><span>TIME BONUS <b id="levelTime">+0s</b></span><span>LEVEL TIME <b id="timeBonus">180s</b></span></div><div class="level-nav"><button class="btn" id="prevLevel">← PREVIOUS</button><button class="btn" id="restore">↶ RESTORE</button><button class="btn" id="nextLevel">NEXT →</button></div></div><div class="timer"><small>TIME LEFT</small><b id="time">03:00</b></div></div>
