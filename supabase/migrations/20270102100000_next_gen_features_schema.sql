@@ -229,7 +229,7 @@ returns boolean language sql stable security definer set search_path=''
 as $$ select exists(select 1 from public.private_tournament_entries e where e.tournament_id=p_tournament_id and e.user_id=auth.uid()) or exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $$;
 create or replace function public.ulp_is_private_tournament_owner(p_tournament_id uuid)
 returns boolean language sql stable security definer set search_path=''
-as $ select exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $$;
+as $$ select exists(select 1 from public.private_tournaments t where t.id=p_tournament_id and t.owner_id=auth.uid()) $$;
 drop policy if exists private_tournaments_read on public.private_tournaments;
 create policy private_tournaments_read on public.private_tournaments for select to authenticated using(owner_id=(select auth.uid()) or public.ulp_is_private_tournament_member(id));
 drop policy if exists private_tournaments_create on public.private_tournaments;
